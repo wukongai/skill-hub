@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Hub · 离线课堂</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'"><style>*{box-sizing:border-box}
+:root{--ink:#172e2a;--muted:#5a706a;--green:#12594b;--line:#dce5df;--bg:#f5f7f4}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{width:min(1160px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.bar,.logo,.row,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.bar{min-height:72px}.logo{font-size:21px;font-weight:730;letter-spacing:-.7px}
+.crumb{border-left:1px solid var(--line);margin-left:6px;padding-left:18px;color:var(--muted)}
+#mode{margin-left:auto;background:#e4f2eb;color:#166353;border-radius:20px;padding:4px 13px;font-size:13px;font-weight:600}
+#mode.demo,.warn{background:#fff1d5;color:#874c10}
+button,input,select{font:inherit;color:inherit;border:1px solid #d5dfd9;background:white;padding:8px 14px;border-radius:9px;max-width:100%}
+button{font-weight:550;cursor:pointer;transition:background .14s}
+button:hover{background:#edf4ed;border-color:#a0b9ae}
+:focus-visible{outline:3px solid #60a995;outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.primary{background:var(--green);color:white;border-color:var(--green)}
+.primary:hover{background:#0a4539}
+.hero{display:flex;align-items:center;justify-content:space-between;position:relative;padding:52px 6%;background:#103f36;color:white;border-radius:22px;margin:44px 0 36px;overflow:hidden}
+.art{width:37%;max-width:375px}
+.eyebrow{font-size:12px;font-weight:650;color:#c6f698;letter-spacing:2px}
+h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:19px}h3{font-size:18px;margin:14px 0 5px}
+.hero h1{font-size:clamp(30px,4vw,48px);margin:12px 0 6px;line-height:1.4}
+.hero p{color:#cee2db;font-size:16px;margin:0 0 30px}
+.light,.outline{padding:11px 20px;border-radius:10px}
+.light{background:#c8f596;color:#143e33;border-color:transparent}
+.outline{background:transparent;border-color:#789b90;color:white;margin-left:10px}
+.outline:hover{background:#275549}
+.steps,.cards{display:grid;gap:16px;margin:16px 0;grid-template-columns:repeat(3,minmax(0,1fr))}
+article,.panel,.metric{background:white;border:1px solid var(--line);border-radius:15px}
+article{padding:24px}article b{font:600 14px ui-monospace,monospace;color:var(--green);background:#eaf4eb;padding:5px 9px;border-radius:7px}
+p,.muted,small{color:var(--muted);overflow-wrap:anywhere}
+.muted{font-size:13px;margin:20px 0 38px}
+.row{justify-content:space-between}.actions{margin:30px 0 20px}
+.controls{gap:8px}#stamp{font-size:13px}
+details,#notice:not(:empty){padding:12px 18px;border-radius:10px;border:1px solid #d8e4db;color:#365e51;background:#edf4ef}
+summary{cursor:pointer;font-weight:550}
+#coverage.partial,#notice:not(:empty){background:#fff6e6;color:#87500d;border-color:#eadabb}
+#notice:not(:empty){margin:20px 0}
+#limits p{font-size:13px;margin-top:8px}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr));margin:20px 0}
+.metric{text-align:left;padding:16px 20px;color:#49625c}
+.metric strong{display:block;font-size:32px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink)}
+.metric[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#d2eadf}
+.metric[aria-pressed=true] strong{color:white}
+.metric.risk:not([aria-pressed=true]) strong{color:#ab551c}
+.filters{padding:18px 20px}
+.panel{overflow:hidden}input[type=search]{width:232px}
+.line{display:grid;grid-template-columns:1.35fr 2.3fr 1.15fr 1fr 12px;gap:18px;text-align:left;width:100%;border:0;border-top:1px solid #e8eee9;align-items:center;font-weight:400;padding:14px 20px;border-radius:0}
+.line span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.line span:first-child{font-weight:600}
+.line span:nth-child(2){font:12px ui-monospace,monospace;color:var(--muted);direction:rtl;text-align:left;unicode-bidi:plaintext}
+.line span:nth-child(4){font-size:12px;color:var(--green);background:#e9f4ee;border-radius:6px;padding:3px 8px;justify-self:start;max-width:100%}
+.line.risk span:nth-child(4){background:#fff1df;color:#9c4e10}
+.heading,.heading span:nth-child(n){font:500 13px/1.5 inherit;color:var(--muted);background:#f7f9f7;padding-block:9px}
+.heading span:nth-child(n){padding:0;font-family:inherit;font-size:13px}
+.empty{text-align:center;padding:58px 20px;color:var(--muted)}
+dialog{width:min(600px,94vw);max-height:89vh;padding:24px;border:0;border-radius:18px;color:inherit;box-shadow:0 20px 72px #10271e24}
+dialog::backdrop{background:#112e2759}
+#dialogTitle{max-width:85%;overflow-wrap:anywhere}#close{border:0}
+#body>p,#body>button,#body>div,pre{margin-top:12px}
+#body label{display:flex;gap:8px;padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
+input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;flex-shrink:0}
+#body .record,pre{background:var(--bg);padding:14px;border-radius:9px;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}
+pre{overflow:auto;max-height:45vh}
+#body>button{display:block;width:100%;text-align:left}
+#body>button.primary{text-align:center}
+progress{accent-color:var(--green);width:100%;margin-top:18px}
+[hidden]{display:none!important}
+@media(max-width:780px){.art,.crumb{display:none}.bar{gap:6px}.logo{font-size:18px;gap:6px}.bar button,#mode{font-size:12px;padding:6px 9px}.hero{margin:22px 0;padding:32px 22px}.steps{grid-template-columns:1fr;gap:10px}.cards{grid-template-columns:1fr 1fr;gap:10px}.metric{padding:12px 16px}.metric strong{font-size:26px}.line{grid-template-columns:1.5fr 1fr;gap:6px;padding:13px}.line span:nth-child(2){grid-row:2;grid-column:1/3}.line span:nth-child(3),.line span:last-child,.heading{display:none}.line span:nth-child(4){justify-self:end}.filters{padding:14px}.controls{width:100%}.controls button,.controls select{font-size:13px;padding:8px}.controls input[type=search]{width:100%}.light,.outline{padding:10px 12px}.hero p{font-size:14px}.actions h1{font-size:25px}.actions{margin-top:18px}article{padding:18px}h3{margin-top:8px}}
+.lesson{padding:16px 18px;background:#e8f0dc;border:1px solid #d8e4cb;border-radius:12px;margin-bottom:14px}.lesson strong{color:#1b5546}.lesson p{font-size:13px;margin-top:3px}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12594b"/><path d="m7 13 11-6 11 6-11 6Z" fill="#c6f698"/><path d="m7 18 11 6 11-6M7 23l11 6 11-6" fill="none" stroke="#fff" stroke-width="2"/></svg>Skill Hub</div>
+<span class="crumb">资产盘点</span><span id="mode">只读工作台</span>
+<button id="history">历史报告</button></div></header>
+<main class="wrap">
+<div class="hero" id="welcome">
+<div><div class="eyebrow">SKILL INVENTORY &nbsp; / &nbsp; 01</div>
+<h1>看清你的 Skill 分布</h1><p>从安装入口追溯来源，找出重复、失效与分配偏差。</p>
+<button class="light" id="start">选择范围并检测　→</button><button class="outline" id="demo">查看演示</button></div>
+<svg class="art" viewBox="0 0 360 230" aria-hidden="true">
+<defs><pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#a3cfbd" opacity=".4"/></pattern><g id="plate"><path d="M65 110 180 48 295 110 180 172Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g></defs>
+<rect width="360" height="230" fill="url(#dots)"/>
+<g fill="#1b5449" color="#89b9a1"><use href="#plate" y="38"/><use href="#plate" y="8"/></g>
+<g fill="#376d5c" color="#cff6ad"><use href="#plate" y="-22"/></g>
+<path d="m65 88v60m115 2v60M295 88v60M180 26v-15m-65 106-48 30-41-21M245 60l42-25 38 21" stroke="#b2dfb3" stroke-dasharray="4 4" fill="none"/>
+<g fill="#c8f596"><circle cx="26" cy="126" r="5"/><circle cx="325" cy="56" r="5"/><circle cx="180" cy="210" r="4"/><path d="m131 88 49-27 49 27-49 27Z"/></g>
+<path d="m163 87 12 8 21-13" fill="none" stroke="#175045" stroke-width="5"/></svg>
+</div>
+<section id="intro"><h2>一次检测，三种视角</h2><div class="steps">
+<article><b>01</b><h3>独立资产</h3><p>多个入口指向同一目录时，只计为一项资产。</p></article>
+<article><b>02</b><h3>安装关系</h3><p>区分全局与项目入口，核对每个 Agent 的分配记录。</p></article>
+<article><b>03</b><h3>异常与证据</h3><p>查看冲突和断链，保存快照或导出脱敏报告。</p></article>
+</div><p class="muted">检测只读取本机文件和配置，不执行 Skill。演示使用固定样例。</p></section>
+<div id="notice" role="status"></div>
+<section id="dashboard" hidden>
+<div class="row actions"><div><h1 id="title"></h1><p id="stamp"></p></div>
+<div class="controls"><button id="sample">查看演示</button><button id="save">保存报告</button><button id="preview">脱敏导出</button><button class="primary" id="again">重新检测</button></div></div>
+<div class="row lesson" id="lesson" hidden>
+<div><strong>Skill 训练营　/　管理我的 Skill 资产</strong><p>先追溯 Writing Helper，再核对 Research Notes 的断链。</p></div>
+<div class="controls"><select id="scenario" aria-label="演示场景"><option value="full">完整样例</option><option value="partial">部分失败</option><option value="expired">证据过期</option></select>
+<button id="exercise">查看练习 →</button></div></div>
+<details id="coverage"><summary id="summary"></summary><div id="limits"></div></details>
+<div class="cards" id="cards"></div>
+<section class="panel">
+<div class="row filters"><h2 id="listTitle"></h2><div class="controls">
+<input id="search" type="search" placeholder="搜索名称、来源或路径" aria-label="搜索">
+<select id="agent" aria-label="筛选 Agent"></select><select id="scope" aria-label="筛选范围"></select><button id="clear">重置</button>
+</div></div>
+<div id="list"></div></section>
+<p class="muted">入口只说明检测到了文件。宿主是否识别、能否执行，仍需单独验证。</p>
+</section></main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭">✕</button></div><div id="body"></div></dialog>
+<script>window.SKILLHUB_LESSON={"schema": 1, "id": "classroom-v1", "mode": "demo", "time": "2026-10-17T08:00:00+00:00", "status": "complete", "assets": [{"name": "文稿校对", "source": "/demo/library/0/文稿校对", "keys": ["demo-0"], "verified": "未验证"}, {"name": "Writing Helper", "source": "/demo/library/1/Writing Helper", "keys": [], "verified": "未验证"}, {"name": "数据分析", "source": "/demo/library/2/数据分析", "keys": ["demo-2"], "verified": "未验证"}, {"name": "文稿校对", "source": "/demo/library/3/文稿校对", "keys": [], "verified": "未验证"}, {"name": "排版助手", "source": "/demo/library/4/排版助手", "keys": ["demo-4"], "verified": "未验证"}, {"name": "周报整理", "source": "/demo/library/5/周报整理", "keys": ["demo-5"], "verified": "未验证"}], "entries": [{"name": "文稿校对", "path": "/demo/global/文稿校对", "scope": "global", "agent": "codex", "source": "/demo/library/0/文稿校对", "kind": "已登记", "profiles": ["writing"]}, {"name": "Writing Helper", "path": "/demo/global/Writing Helper", "scope": "global", "agent": "codex", "source": "/demo/library/1/Writing Helper", "kind": "手工入口", "profiles": []}, {"name": "Writing Helper", "path": "/demo/project/Writing Helper", "scope": "project", "agent": "claude-code", "source": "/demo/library/1/Writing Helper", "kind": "手工入口", "profiles": []}, {"name": "数据分析", "path": "/demo/global/数据分析", "scope": "global", "agent": "codex", "source": "/demo/library/2/数据分析", "kind": "已登记", "profiles": ["writing"]}, {"name": "数据分析", "path": "/demo/project/数据分析", "scope": "project", "agent": "claude-code", "source": "/demo/library/2/数据分析", "kind": "已登记", "profiles": ["writing"]}, {"name": "文稿校对", "path": "/demo/project/文稿校对", "scope": "project", "agent": "claude-code", "source": "/demo/library/3/文稿校对", "kind": "手工入口", "profiles": []}, {"name": "排版助手", "path": "/demo/global/排版助手", "scope": "global", "agent": "codex", "source": "/demo/library/4/排版助手", "kind": "已登记", "profiles": ["writing"]}, {"name": "周报整理", "path": "/demo/project/周报整理", "scope": "project", "agent": "claude-code", "source": "/demo/library/5/周报整理", "kind": "已登记", "profiles": ["writing"]}, {"name": "Research Notes", "path": "/demo/project/Research Notes", "scope": "project", "agent": "claude-code", "source": null, "kind": "断链", "profiles": []}], "issues": [{"kind": "同名异源", "name": "文稿校对", "path": "/demo/global/文稿校对", "detail": "两个入口名称相同，来源不同。请核对项目和全局版本。", "source": "/demo/library/0/文稿校对"}, {"kind": "同名异源", "name": "文稿校对", "path": "/demo/project/文稿校对", "detail": "两个入口名称相同，来源不同。请核对项目和全局版本。", "source": "/demo/library/3/文稿校对"}, {"kind": "断链", "name": "Research Notes", "path": "/demo/project/Research Notes", "detail": "入口还在，但目标目录已不存在。先查来源与移动记录，不能据此删除其他同名入口。", "source": null}], "plugins": [{"plugin": "studio@demo", "version": "1.0", "name": "资料索引", "path": "/demo/plugins/index", "enabled": "未知"}, {"plugin": "studio@demo", "version": "1.0", "name": "图表助手", "path": "/demo/plugins/chart", "enabled": "配置启用"}], "ranges": [{"scope": "global", "agent": "codex", "path": "/demo/global", "error": "", "count": 4}, {"scope": "project", "agent": "claude-code", "path": "/demo/project", "error": "", "count": 5}], "limitations": ["独立资产按可解析的 SKILL.md 所在目录去重。登记记录与入口分别计数。", "仅使用文件、配置与可选的已有宿主记录，不主动执行 Skill。", "固定教学样例，未读取本机。"]};</script>
+<script>"use strict";
+const $ = id => document.getElementById(id);
+const kinds = {assets:"独立资产",entries:"安装入口",issues:"待核对问题",plugins:"插件组件"};
+const scopes = {global:"全局",project:"项目"};
+const storeKey = "skillhub.inspector.history.v1";
+let report, tab = "assets", saved = false, active = null;
+const dialog = $("dialog"), body = $("body");
+function el(tag,text,cls) {
+  const out=document.createElement(tag);
+  if(text != null) out.textContent=text;
+  if(cls) out.className=cls;
+  return out;
+}
+function button(label,fn,cls) {
+  const out=el("button",label,cls);
+  out.onclick=fn;
+  return out;
+}
+function popup(title) {
+  $("dialogTitle").textContent=title;
+  body.replaceChildren();
+  dialog.scrollTop=0;
+  if (!dialog.open) dialog.showModal();
+}
+function notice(text){$("notice").textContent=text;}
+function cancel() {
+  if(active) {
+    const job=active;
+    active=null;
+    fetch("/api/cancel",post({job})).catch(()=>{});
+    notice("检测已取消，未替换已有报告。");
+  }
+  dialog.close();
+}
+$("close").onclick=cancel;
+dialog.oncancel=cancel;
+function post(data) {
+  return {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
+}
+async function api(path,params) {
+  const resp=await fetch("/api/"+path,params);
+  const data=await resp.json();
+  if(!resp.ok) throw new Error(data.error||"读取失败");
+  return data;
+}
+async function choose() {
+  popup("选择检测范围");
+  try {
+    const opts=await api("options");
+    const checks=(label,items)=>{
+      body.append(el("h3",label));
+      return Object.entries(items).map(([value,text])=>{
+        const row=el("label"),box=el("input");
+        box.type="checkbox"; box.value=value; box.checked=true;
+        row.append(box,el("span",text)); body.append(row);
+        return box;
+      });
+    };
+    const roots=checks("目录",Object.fromEntries(Object.entries(opts.roots).map(([k,v])=>[k,scopes[k]+" · "+v])));
+    if(!opts.roots.project) body.append(el("p","需要项目入口时，启动命令加 --project 项目路径。"));
+    const agents=checks("Agent",Object.fromEntries(opts.adapters.map(x=>[x,x])));
+    const [plugins]=checks("可选观察",{plugins:"Claude Code 全局插件缓存与配置"});
+    plugins.checked=false;
+    const checked=boxes=>boxes.filter(b=>b.checked).map(b=>b.value);
+    const run=button("开始只读检测",()=>scan({scopes:checked(roots),adapters:checked(agents),plugins:plugins.checked}),"primary");
+    const validate=()=>{
+      plugins.disabled=!checked(roots).includes("global");
+      if(plugins.disabled) plugins.checked=false;
+      run.disabled=!checked(roots).length||!checked(agents).length;
+    };
+    for(const b of [...roots,...agents]) b.onchange=validate;
+    validate();
+    body.append(run);
+    if(!agents.length) body.append(el("p","未配置 Agent，请先检查 Hub 目录和 adapters。"));
+  } catch {body.append(el("p","无法读取检测范围，请确认服务正在运行。"));}
+}
+async function scan(data) {
+  const job=crypto.randomUUID();
+  active=job;
+  popup("正在检测"); body.append(el("p",data.scopes.map(x=>scopes[x]).join(" / ")+" · "+data.adapters.join(", ")),el("progress"),button("取消检测",cancel));
+  try {
+    const value=await api("scan",post({...data,job}));
+    if(active!==job) return;
+    if(value.status==="failed") throw new Error(value.ranges.map(r=>r.path+" · "+r.error).join(" / "));
+    active=null;
+    show(value);
+  } catch(err) {
+    if(active!==job) return;
+    active=null;
+    popup("检测未完成");
+    body.append(el("p",err.message),el("p","保留先前结果，未切换到演示数据。"),button("重新选择范围",choose,"primary"));
+  }
+}
+async function demo(){
+  try{lessonBase=await api("demo");$("scenario").value="full";changeScenario();}catch{notice("演示数据读取失败，请检查服务。");}
+}
+$("start").onclick=$("again").onclick=choose;
+$("demo").onclick=$("sample").onclick=demo;
+const date = value=>new Date(value).toLocaleString("zh-CN",{hour12:false});
+function show(value,historical=false) {
+  dialog.close(); notice("");
+  report=value; saved=historical;
+  $("welcome").hidden=$("intro").hidden=true;
+  $("dashboard").hidden=false;
+  const sample=report.mode==="demo";
+  $("lesson").hidden=!sample||historical;
+  $("mode").textContent=(saved?"历史 · ":"")+(sample?"演示数据":"本机检测");
+  $("mode").className=sample?"demo":"";
+  $("title").textContent=saved?"历史快照":sample?"演示资产概览":"本机资产概览";
+  $("stamp").textContent=date(report.time)+"  ·  "+report.id+(saved?"  ·  非实时结果":"");
+  $("sample").hidden=sample;
+  $("save").disabled=saved;
+  $("save").textContent=saved?"已保存":"保存报告";
+  const partial=report.status==="partial";
+  $("coverage").className=partial?"partial":"";
+  $("coverage").open=partial;
+  $("summary").textContent=(partial?"部分完成":"已检查所选入口")+"　·　"+report.ranges.filter(x=>!x.error).length+"/"+report.ranges.length+" 个目录　·　"+(sample?"固定教学样例，未检测本机":"未主动运行 Skill")+"　查看范围与限制";
+  $("limits").replaceChildren(...report.ranges.map(x=>el("p",scopes[x.scope]+" · "+x.agent+" · "+x.path+" — "+(x.error||x.count+" 个入口"))),...report.limitations.map(x=>el("p",x)));
+  if(!sample) $("limits").append(button("调整范围并重试",choose));
+  const agents=[...new Set(report.ranges.map(x=>x.agent))];
+  $("agent").replaceChildren(new Option("全部 Agent",""),...agents.map(x=>new Option(x,x)));
+  $("scope").replaceChildren(new Option("所有范围",""),...Object.entries(scopes).map(([k,v])=>new Option(v,k)));
+  tab="assets"; clearFilters();
+}
+function linked(item,key) {
+  if(key==="entries") return [item];
+  if(key==="plugins") return [];
+  return report.entries.filter(e=>item.source?e.source===item.source:e.path===item.path);
+}
+function detail(item,key) {
+  popup(item.name);
+  body.append(el("p",$("mode").textContent+" · "+date(report.time)));
+  if(key==="plugins") {
+    body.append(el("div",item.plugin+" · "+item.version+" · "+item.enabled+"\n"+item.path,"record"),el("p","缓存观察与文件型资产分开统计，不代表已加载。")); return;
+  }
+  const asset=report.assets.find(a=>a.source===item.source);
+  if(asset) {
+    body.append(el("h3","来源与登记"),el("div",asset.source+"\n"+(asset.keys.length?"登记标识 · "+asset.keys.join(", "):"未找到登记记录"),"record"));
+  }
+  const links=linked(item,key);
+  body.append(el("h3","安装关系 · "+links.length));
+  if(!links.length) body.append(el("p","所选范围内没有关联的已观察入口。"));
+  for(const e of links) body.append(el("div",scopes[e.scope]+" · "+e.agent+" · "+e.kind+"\n"+e.path+"\n→ "+(e.source||"未确认来源")+"\nProfile 意图 · "+(e.profiles.join(", ")||"未匹配")+"\n"+(e.evidence?e.evidence.label+" · "+date(e.evidence.time):"宿主未验证"),"record"));
+  body.append(el("p","证据仅适用于对应的 Agent 和入口。"));
+  for(const i of report.issues.filter(i=>i===item||i.path===item.path||(i.source && i.source===item.source)))
+    body.append(el("h3",i.kind),el("p",i.path),el("p",i.detail));
+  if(asset && key!=="assets") body.append(button("查看关联资产",()=>detail(asset,"assets"),"primary"));
+}
+const headings={assets:["资产","真实来源","安装入口","登记状态"],entries:["入口","位置","Agent","范围"],issues:["对象","位置","证据","需要核对"],plugins:["组件","插件","版本","启用观察"]};
+function render(){
+  const agent=$("agent").value,scope=$("scope").value,q=$("search").value.trim().toLowerCase();
+  $("cards").replaceChildren();
+  for(const [key,name] of Object.entries(kinds)){
+    const b=button(name,()=>{tab=key;clearFilters();},"metric"+(key==="issues"?" risk":""));
+    b.setAttribute("aria-pressed",String(key===tab));
+    b.append(el("strong",key==="plugins"&&!report.plugins.length?"—":report[key].length));
+    $("cards").append(b);
+  }
+  $("agent").hidden=$("scope").hidden=["plugins","issues"].includes(tab);
+  const list=$("list"); list.replaceChildren();
+  const heading=el("div",null,"line heading");
+  heading.append(...headings[tab].map(s=>el("span",s)));list.append(heading);
+  let count=0;
+  for(const item of report[tab]){
+    const links=linked(item,tab);
+    if((scope||agent)&&!links.some(e=>(!scope||scope===e.scope)&&(!agent||agent===e.agent))) continue;
+    if(q&&![item.name,item.source,item.path,item.plugin,item.kind,item.detail,...(item.keys||[]),...links.flatMap(e=>[e.name,e.path,e.agent,...e.profiles])].some(v=>v&&v.toLowerCase().includes(q))) continue;
+    const values=tab==="assets"?[item.name,item.source,links.length+" 个入口",item.keys.length?"已登记":"未登记"]:
+      tab==="entries"?[item.name,item.path,item.agent,scopes[item.scope]+" · "+item.kind]:
+      tab==="issues"?[item.name,item.path,"查看详情",item.kind]:[item.name,item.plugin,item.version,item.enabled];
+    const row=button(null,()=>detail(item,tab),"line"+(tab==="issues"?" risk":""));
+    for(const text of [...values,"›"]){const s=el("span",text);s.title=text;row.append(s);}
+    list.append(row);count++;
+  }
+  $("listTitle").textContent=kinds[tab]+" · "+count;
+  if(!count) list.append(el("div",q||agent||scope?"没有匹配项，点击重置清除筛选。":tab==="plugins"?"没有可展示的插件观察，请查看范围与限制。":"在已读取的范围内没有结果。","empty"));
+}
+function clearFilters() {
+  $("search").value=$("scope").value=$("agent").value="";
+  render();
+}
+$("clear").onclick=clearFilters;
+$("search").oninput=$("agent").onchange=$("scope").onchange=render;
+function historyData(){
+  const saved=JSON.parse(localStorage.getItem(storeKey)||"[]");
+  if(!Array.isArray(saved)) throw new Error();
+  return saved;
+}
+$("save").onclick=()=>{
+  popup("保存到此浏览器");
+  body.append(el("p","本机历史包含原始路径和名称，仅在此浏览器的同一服务地址可见。分享时请使用脱敏导出。"),
+    button("确认保存",()=>{
+      try {
+        const items=historyData();
+        if(!items.some(x=>x.id===report.id)) localStorage.setItem(storeKey,JSON.stringify([report,...items]));
+        dialog.close(); $("save").disabled=true; $("save").textContent="已保存"; notice("已保存本地快照。");
+      } catch {
+        popup("未保存"); body.append(el("p","浏览器存储不可用或空间不足。当前结果仍在，可关闭后重试。"));
+      }
+    },"primary"));
+};
+$("history").onclick=()=>{
+  popup("历史报告");
+  try {
+    const items=historyData();
+    if(!items.length) body.append(el("p","暂无本地快照。检测后可以保存报告。"));
+    for(const item of items) body.append(button((item.mode==="demo"?"演示":"本机")+" · "+date(item.time)+" · "+item.assets.length+" 项资产",()=>show(item,true)));
+  } catch {body.append(el("p","无法读取本地历史。"));}
+};
+// Use a whitelist. Never interpolate raw paths, project names, or diagnostic messages.
+function redacted(r){
+  const aliases=new Map();
+  function alias(kind,value){
+    if(value==null) return null;
+    if(!aliases.has(kind)) aliases.set(kind,new Map());
+    const map=aliases.get(kind);
+    if(!map.has(value)) map.set(value,kind+"-"+(map.size+1));
+    return map.get(value);
+  }
+  return {
+    schema:1,id:r.id,time:r.time,mode:r.mode,status:r.status,scenario:r.scenario,
+    ranges:r.ranges.map(x=>({scope:x.scope,agent:alias("agent",x.agent),root:alias("path",x.path),count:x.count,failed:!!x.error})),
+    assets:r.assets.map(x=>({name:alias("name",x.name),source:alias("source",x.source),registered:!!x.keys.length})),
+    entries:r.entries.map(x=>({name:alias("name",x.name),scope:x.scope,agent:alias("agent",x.agent),path:alias("path",x.path),source:alias("source",x.source),kind:x.kind,evidence:x.evidence?.label||"未验证",profiles:x.profiles.map(p=>alias("profile",p))})),
+    issues:r.issues.map(x=>({kind:x.kind,name:alias("name",x.name),path:alias("path",x.path),source:alias("source",x.source)})),
+    plugins:r.plugins.map(x=>({plugin:alias("plugin",x.plugin),component:alias("name",x.name),path:alias("path",x.path),version:alias("version",x.version),enabled:x.enabled})),
+    counts:Object.fromEntries(Object.keys(kinds).map(k=>[k,r[k].length])),
+    limitations:["按真实目录去重，插件另计。","仅文件和配置观察，宿主未验证。",r.status==="partial"?"部分读取失败，结果不完整。":"已读取所选入口。",r.plugins.length?"仅展示已观察的插件组件。":"无插件观察，不能判断是否安装。"]
+  };
+}
+$("preview").onclick=()=>{
+  popup("脱敏预览 · "+$("mode").textContent);
+  const text=JSON.stringify(redacted(report),null,2);
+  body.append(el("p","名称、路径、Agent 和来源已替换为报告内别名。仅导出下方内容。"),el("pre",text),
+    button("下载 JSON",()=>{
+      const a=el("a");
+      const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+      a.href=url;a.download="skillhub-"+report.mode+"-"+report.id+".json";a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    },"primary"));
+};
+
+const offline = Boolean(window.SKILLHUB_LESSON);
+let lessonBase = null;
+function changeScenario() {
+  const scenario=$("scenario").value;
+  const next=JSON.parse(JSON.stringify(lessonBase));
+  next.scenario=scenario;
+  next.id=lessonBase.id+"-"+scenario;
+  if(scenario==="partial"){
+    next.status="partial";
+    next.ranges.push({scope:"project",agent:"sample-agent",path:"/demo/extra",count:null,error:"没有读取权限，数量未知"});
+    next.limitations.push("新增目录无法读取，不可据此断言该目录没有安装。");
+  }else if(scenario==="expired"){
+    const e=next.entries.find(x=>x.name==="Writing Helper"&&x.scope==="project");
+    e.evidence={label:"记录已过期",time:"2025-01-01T00:00:00Z"};
+    next.limitations.push("Writing Helper 的项目识别记录已过期，不能证明今天的运行结果。");
+  }
+  show(next);
+  if(scenario==="expired") {
+    $("search").value="Writing Helper";render();
+    $("coverage").open=true;
+  }
+}
+$("scenario").onchange=changeScenario;
+$("exercise").onclick=()=>{
+  popup("课堂练习 · 读懂安装证据");
+  for(const [label,desc] of [
+    ["01　区分数量","独立资产、安装入口和插件组件分别有多少？为什么三个数字不能相加？"],
+    ["02　追溯安装","搜索 Writing Helper，记录两个入口的 Agent 与来源。再检查同名的文稿校对，解释差异。"],
+    ["03　核对异常","打开待核对问题，判断 Research Notes 发生了什么。切换部分失败和证据过期，分别指出不能证明的结论。"],
+    ["04　提交练习","切回完整样例，点击脱敏导出。提交带 demo 标记的 JSON、一张关系截图，以及一条有依据的结论和一条仍待核实的判断。"]]){
+    body.append(el("h3",label),el("p",desc));
+  }
+  body.append(button("开始查找 Writing Helper",()=>{
+    dialog.close();tab="assets";clearFilters();$("search").value="Writing Helper";render();
+  },"primary"));
+};
+if(offline) {
+  $("history").hidden=$("save").hidden=$("again").hidden=true;
+  lessonBase=window.SKILLHUB_LESSON;
+  changeScenario();
+} else if(location.hash==="#demo") demo();
+</script></body></html>

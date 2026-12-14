@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill Hub · 资产盘点</title>
+<link rel="stylesheet" href="/inspect.css"><script defer src="/inspect.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12594b"/><path d="m7 13 11-6 11 6-11 6Z" fill="#c6f698"/><path d="m7 18 11 6 11-6M7 23l11 6 11-6" fill="none" stroke="#fff" stroke-width="2"/></svg>Skill Hub</div>
+<span class="crumb">资产盘点</span><span id="mode">只读工作台</span>
+<button id="history">历史报告</button></div></header>
+<main class="wrap">
+<div class="hero" id="welcome">
+<div><div class="eyebrow">SKILL INVENTORY &nbsp; / &nbsp; 01</div>
+<h1>看清你的 Skill 分布</h1><p>从安装入口追溯来源，找出重复、失效与分配偏差。</p>
+<button class="light" id="start">选择范围并检测　→</button><button class="outline" id="demo">查看演示</button></div>
+<svg class="art" viewBox="0 0 360 230" aria-hidden="true">
+<defs><pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#a3cfbd" opacity=".4"/></pattern><g id="plate"><path d="M65 110 180 48 295 110 180 172Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g></defs>
+<rect width="360" height="230" fill="url(#dots)"/>
+<g fill="#1b5449" color="#89b9a1"><use href="#plate" y="38"/><use href="#plate" y="8"/></g>
+<g fill="#376d5c" color="#cff6ad"><use href="#plate" y="-22"/></g>
+<path d="m65 88v60m115 2v60M295 88v60M180 26v-15m-65 106-48 30-41-21M245 60l42-25 38 21" stroke="#b2dfb3" stroke-dasharray="4 4" fill="none"/>
+<g fill="#c8f596"><circle cx="26" cy="126" r="5"/><circle cx="325" cy="56" r="5"/><circle cx="180" cy="210" r="4"/><path d="m131 88 49-27 49 27-49 27Z"/></g>
+<path d="m163 87 12 8 21-13" fill="none" stroke="#175045" stroke-width="5"/></svg>
+</div>
+<section id="intro"><h2>一次检测，三种视角</h2><div class="steps">
+<article><b>01</b><h3>独立资产</h3><p>多个入口指向同一目录时，只计为一项资产。</p></article>
+<article><b>02</b><h3>安装关系</h3><p>区分全局与项目入口，核对每个 Agent 的分配记录。</p></article>
+<article><b>03</b><h3>异常与证据</h3><p>查看冲突和断链，保存快照或导出脱敏报告。</p></article>
+</div><p class="muted">检测只读取本机文件和配置，不执行 Skill。演示使用固定样例。</p></section>
+<div id="notice" role="status"></div>
+<section id="dashboard" hidden>
+<div class="row actions"><div><h1 id="title"></h1><p id="stamp"></p></div>
+<div class="controls"><button id="sample">查看演示</button><button id="save">保存报告</button><button id="preview">脱敏导出</button><button class="primary" id="again">重新检测</button></div></div>
+<div class="row lesson" id="lesson" hidden>
+<div><strong>Skill 训练营　/　管理我的 Skill 资产</strong><p>先追溯 Writing Helper，再核对 Research Notes 的断链。</p></div>
+<div class="controls"><select id="scenario" aria-label="演示场景"><option value="full">完整样例</option><option value="partial">部分失败</option><option value="expired">证据过期</option></select>
+<button id="exercise">查看练习 →</button></div></div>
+<details id="coverage"><summary id="summary"></summary><div id="limits"></div></details>
+<div class="cards" id="cards"></div>
+<section class="panel">
+<div class="row filters"><h2 id="listTitle"></h2><div class="controls">
+<input id="search" type="search" placeholder="搜索名称、来源或路径" aria-label="搜索">
+<select id="agent" aria-label="筛选 Agent"></select><select id="scope" aria-label="筛选范围"></select><button id="clear">重置</button>
+</div></div>
+<div id="list"></div></section>
+<p class="muted">入口只说明检测到了文件。宿主是否识别、能否执行，仍需单独验证。</p>
+</section></main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭">✕</button></div><div id="body"></div></dialog>
+</body></html>

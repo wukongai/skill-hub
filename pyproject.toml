@@ -1,0 +1,25 @@
+[project]
+name = "agent-skill-hub"
+version = "1.0.0rc2"
+description = "Registry/profile based skill distribution for multiple AI coding agents"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "m-dj" }]
+dependencies = ["pyyaml>=6.0"]
+
+[project.scripts]
+skillhub = "skillhub.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.4"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/skillhub"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

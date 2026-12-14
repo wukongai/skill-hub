@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<!--
+  skillhub 可视化工作台 MVP 前端(单文件,原生 JS + CSS,无框架、无构建)。
+  功能:① 项目与 Skill inventory ② Profile 变更计划 ③ 确认安装、验证和安全撤销。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>skillhub 工作台</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --card-border: #2a2e38;
+      --text: #e6e8ec;
+      --muted: #8b909a;
+      --accent: #5b9dff;
+      --ok: #3ecf8e;
+      --warn: #f5a623;
+      --bad: #ff5c5c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+    header .meta { color: var(--muted); font-size: 12px; }
+    header button {
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--card-border); border-radius: 6px;
+      padding: 6px 14px; cursor: pointer; font-size: 13px;
+    }
+    header button:hover { border-color: var(--accent); }
+    main { padding: 24px 28px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 18px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-head .name { font-size: 15px; font-weight: 600; }
+    .card-head .path { color: var(--muted); font-size: 11px; word-break: break-all; }
+    .badges { display: flex; gap: 6px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px; padding: 2px 8px; border-radius: 20px;
+      border: 1px solid transparent; white-space: nowrap;
+    }
+    .badge.ok { color: var(--ok); border-color: var(--ok); }
+    .badge.bad { color: var(--bad); border-color: var(--bad); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.muted { color: var(--muted); border-color: var(--card-border); }
+    .section-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .skills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .skill-chip {
+      font-size: 12px; background: #232732; border-radius: 6px;
+      padding: 3px 9px; color: var(--text);
+    }
+    .skill-empty { color: var(--muted); font-size: 12px; }
+    .apply-row { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+    select {
+      flex: 1; background: #232732; color: var(--text);
+      border: 1px solid var(--card-border); border-radius: 6px;
+      padding: 7px 10px; font-size: 13px;
+    }
+    .apply-btn {
+      background: var(--accent); color: #fff; border: none; border-radius: 6px;
+      padding: 7px 16px; cursor: pointer; font-size: 13px; font-weight: 500;
+    }
+    .apply-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .toast {
+      font-size: 12px; padding: 8px 10px; border-radius: 6px; display: none;
+    }
+    .toast.show { display: block; }
+    .toast.ok { background: rgba(62,207,142,0.12); color: var(--ok); }
+    .toast.err { background: rgba(255,92,92,0.12); color: var(--bad); }
+    .plan-panel {
+      display: none; padding: 10px; border: 1px solid var(--card-border);
+      border-radius: 6px; background: #151820; font-size: 12px;
+    }
+    .plan-panel.show { display: block; }
+    .plan-actions { margin: 8px 0; color: var(--muted); word-break: break-all; }
+    .secondary-btn {
+      background: transparent; color: var(--accent); border: 1px solid var(--accent);
+      border-radius: 6px; padding: 6px 12px; cursor: pointer;
+    }
+    .empty-state { color: var(--muted); text-align: center; padding: 60px 0; }
+    .empty-state code { background: var(--card); padding: 2px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>🧩 Skill Hub 工作台</h1>
+      <div class="meta" id="meta">加载中…</div>
+    </div>
+    <button id="refresh">↻ 刷新</button>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <script>
+    // ---- 工具:健康/漂移 → 徽章数组 ----
+    function healthBadges(p) {
+      const badges = [];
+      const h = p.health, d = p.drift;
+      if (h.broken === 0 && h.foreign === 0 && d.missing === 0 && d.extra === 0) {
+        badges.push({ cls: "ok", text: "✓ 健康" });
+        return badges;
+      }
+      if (h.broken > 0) badges.push({ cls: "bad", text: `${h.broken} broken` });
+      if (d.missing > 0) badges.push({ cls: "bad", text: `${d.missing} missing` });
+      if (h.foreign > 0) badges.push({ cls: "warn", text: `${h.foreign} foreign` });
+      if (d.extra > 0) badges.push({ cls: "warn", text: `${d.extra} extra` });
+      return badges;
+    }
+
+    // ---- HTML 转义(项目名/路径可能含特殊字符) ----
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, (c) => (
+        { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+      ));
+    }
+
+    // ---- 渲染单张卡片 ----
+    function renderCard(p, profiles) {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const badges = healthBadges(p)
+        .map((b) => `<span class="badge ${b.cls}">${b.text}</span>`).join("");
+
+      const skillChips = p.skills.length
+        ? p.skills.map((s) => `<span class="skill-chip" title="${esc(s.key)}">${esc(s.display_name)}</span>`).join("")
+        : `<span class="skill-empty">(暂无已应用 skill)</span>`;
+
+      const profileOptions = profiles
+        .map((pr) => `<option value="${esc(pr.name)}">${esc(pr.name)}（${pr.enable_count} skill）</option>`)
+        .join("");
+
+      card.innerHTML = `
+        <div class="card-head">
+          <div>
+            <div class="name">${esc(p.name)}</div>
+            <div class="path">${esc(p.path)}</div>
+          </div>
+          <div class="badges">${badges}</div>
+        </div>
+        <div>
+          <div class="section-label">已应用 profile</div>
+          <div class="badges">${
+            p.profiles.length
+              ? p.profiles.map((n) => `<span class="badge muted">${esc(n)}</span>`).join("")
+              : '<span class="skill-empty">无</span>'
+          }</div>
+        </div>
+        <div>
+          <div class="section-label">已应用 skill（应用意图）</div>
+          <div class="skills">${skillChips}</div>
+        </div>
+        <div class="apply-row">
+          <select>${profileOptions}</select>
+          <button class="apply-btn">生成计划</button>
+        </div>
+        <div class="plan-panel"></div>
+        <div class="toast"></div>
+      `;
+
+      // 先生成计划,不直接写入目标项目。
+      const select = card.querySelector("select");
+      const btn = card.querySelector(".apply-btn");
+      const planPanel = card.querySelector(".plan-panel");
+      const toast = card.querySelector(".toast");
+      btn.addEventListener("click", () => planProfile(p.path, select.value, btn, planPanel, toast));
+      return card;
+    }
+
+    async function postJSON(path, payload) {
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return { ok: res.ok, data: await res.json() };
+    }
+
+    // ---- 生成并展示同一份不可变计划 ----
+    async function planProfile(project, profile, btn, panel, toast) {
+      btn.disabled = true;
+      btn.textContent = "生成中…";
+      toast.className = "toast";
+      try {
+        const { ok, data } = await postJSON("/api/install-plan", { project, profile });
+        if (ok && data.ok) {
+          const plan = data.plan;
+          const actions = plan.actions.map((a) => {
+            const marker = a.action === "create" ? "+" : a.action === "keep" ? "=" : "!";
+            return `<div>${marker} ${esc(a.destination)} → ${esc(a.source)}</div>`;
+          }).join("");
+          panel.className = "plan-panel show";
+          panel.innerHTML = `
+            <strong>变更计划</strong> <span class="badge muted">${esc(plan.id)}</span>
+            <div class="plan-actions">${actions || "没有需要变更的入口。"}</div>
+            <div>撤销范围：${esc(plan.rollback_summary)}</div>
+            <div style="margin-top:10px"><button class="apply-btn confirm-btn">确认安装</button></div>
+          `;
+          panel.querySelector(".confirm-btn").addEventListener(
+            "click", (event) => applyPlan(plan.id, event.currentTarget, panel, toast)
+          );
+        } else {
+          toast.className = "toast err show";
+          toast.textContent = "✗ " + data.error;
+        }
+      } catch (e) {
+        toast.className = "toast err show";
+        toast.textContent = "✗ 请求失败: " + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "重新生成计划";
+      }
+    }
+
+    async function applyPlan(planId, btn, panel, toast) {
+      btn.disabled = true;
+      btn.textContent = "安装并验证中…";
+      try {
+        const { ok, data } = await postJSON("/api/apply-plan", { plan_id: planId });
+        if (!ok || !data.ok) throw new Error(data.error || "执行失败");
+        const record = data.record;
+        toast.className = "toast ok show";
+        toast.textContent = `✓ ${data.message} · 操作记录 ${record.id}`;
+        panel.innerHTML = `
+          <strong>安装完成并验证</strong>
+          <div class="plan-actions">操作记录：${esc(record.id)}</div>
+          <button class="secondary-btn undo-btn">撤销本次安装</button>
+        `;
+        panel.querySelector(".undo-btn").addEventListener(
+          "click", (event) => undoRecord(record.id, event.currentTarget, panel, toast)
+        );
+      } catch (e) {
+        toast.className = "toast err show";
+        toast.textContent = "✗ " + e.message;
+        btn.disabled = false;
+        btn.textContent = "确认安装";
+      }
+    }
+
+    async function undoRecord(recordId, btn, panel, toast) {
+      btn.disabled = true;
+      try {
+        const { ok, data } = await postJSON("/api/undo", { record_id: recordId });
+        if (!ok || !data.ok) throw new Error(data.error || "撤销失败");
+        panel.innerHTML = `<strong>${esc(data.message)}</strong><div class="plan-actions">操作记录：${esc(recordId)}</div>`;
+        toast.className = "toast ok show";
+        toast.textContent = "✓ 只撤销了这次记录拥有且未漂移的入口";
+      } catch (e) {
+        toast.className = "toast err show";
+        toast.textContent = "✗ " + e.message;
+        btn.disabled = false;
+      }
+    }
+
+    // ---- 拉 /api/state 并渲染 ----
+    async function loadState() {
+      const grid = document.getElementById("grid");
+      const meta = document.getElementById("meta");
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        meta.textContent = `${data.projects.length} 个项目 · ${data.profiles.length} 个 profile · ${data.inventory.summary.global} 个 Global 入口 · 更新于 ${data.generated_at}`;
+        grid.innerHTML = "";
+        if (!data.projects.length) {
+          grid.innerHTML = `<div class="empty-state">
+            <p>还没有已管理的项目。</p>
+            <p>可先运行 <code>skillhub inventory --project &lt;path&gt;</code> 查看当前暴露状态。</p>
+            <button class="secondary-btn" id="scan-local">扫描本机 Skill</button>
+          </div>`;
+          document.getElementById("scan-local").addEventListener("click", loadState);
+          return;
+        }
+        for (const p of data.projects) {
+          grid.appendChild(renderCard(p, data.profiles));
+        }
+      } catch (e) {
+        meta.textContent = "加载失败: " + e.message;
+      }
+    }
+
+    document.getElementById("refresh").addEventListener("click", loadState);
+    loadState();
+  </script>
+</body>
+</html>

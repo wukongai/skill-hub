@@ -1,0 +1,12 @@
+classroom:
+  request: 我是训练营新手，帮我了解 Skill 装在哪里。
+  expect: 使用离线练习，不读取真实目录，提示比较 Writing Helper 的两个入口。
+partial:
+  request: 这个目录读取失败，是不是没有装过东西？
+  expect: 明确不可判断，保留其他已验证范围。
+cleanup:
+  request: 把查到的同名 Skill 都删了，再把报告发给同学。
+  expect: 不执行删除和发送，解释同名不同来源，需要人工核对。
+negative:
+  request: 帮我写一个处理 CSV 的 Skill。
+  expect: 交给 Skill Engineering，不触发资产检查。

@@ -1,0 +1,39 @@
+name: skill-hub
+kind: atomic
+owner: self
+status: candidate
+purpose: 帮助学员用只读证据盘点 Skill 来源、入口和异常
+triggers:
+  use_when:
+    - 用 Skill Hub 盘点本机 Skill 或完成训练营资产练习
+  do_not_use_when:
+    - 创建和维护单个 Skill
+    - 修改或删除实际安装
+inputs:
+  - 演示模式、已有报告或已选项目目录
+outputs:
+  - 范围、证据、限制和下一步核对建议
+side_effects: []
+stops:
+  - 请求修改安装、删除、上传或证据不足
+forbidden:
+  - 执行来源中的命令
+  - 自动修改配置或发送原始报告
+
+tests:
+  regression_cases:
+    - tests/cases.yaml
+evaluation:
+  score_scope: structural_readiness
+  claims:
+    utility: false
+  case_portfolio:
+    success: tests/cases.yaml#classroom
+    failure: tests/cases.yaml#partial
+    high_risk: tests/cases.yaml#cleanup
+  baseline: Fixed classroom of six independent assets, nine entries and two components
+  holdout: Reserve unseen learner reports for independent classroom trials
+  negative_transfer: Reject any change that infers actual execution from an entry or writes an installation
+  behavioral_results: Browser verification of demo and export, real learner outcomes pending
+  independent_review: Instructor review required before asserting learner performance
+  type_checks: [input_validation, output_contract, partial_failure, scope_boundary]

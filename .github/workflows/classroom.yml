@@ -55,7 +55,7 @@ jobs:
           python -u scripts/classroom-smoke.py "$RUNNER_TEMP/学员 实测"/Skill-Hub-*
       - name: Extract Windows kit to a local NTFS folder
         if: runner.os == 'Windows'
-        shell: powershell
+        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture

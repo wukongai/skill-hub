@@ -741,7 +741,7 @@ function distribute(project, profile) {
   summary();
   content.append(
     details,
-    tip("先生成预览。确认前不会在项目里创建软链接。"),
+    tip("先生成预览。确认前不会在项目里创建链接。"),
     actions(
       btn("添加项目目录", () => associate(kit.value, state.suggested, true)),
       plan,
@@ -1141,7 +1141,7 @@ function homeWorkspace(items) {
     const actionDetails = [
       ["primary", "book", "读源文件、拆解流程、查看版本记录"],
       ["manageButton", "install", item.entries.length
-        ? "查看真源、软链接与安装位置"
+        ? "查看真源、链接与安装位置"
         : "选择 Agent 和安装位置，预览后确认"],
       ["usageAction", "clock", "按 Agent 查看这份 Skill 的调用和读取次数"],
       ["notesAction", "note", "写使用备注、选标签、收藏和评分"],
@@ -1315,7 +1315,7 @@ function practiceOverview() {
     ],
     [
       "选择目标项目",
-      "只保存项目目录，确认安装时才创建软链接",
+      "只保存项目目录，确认安装时才创建链接",
       hasProject,
       "添加项目目录",
       () => associate(),
@@ -1363,9 +1363,9 @@ function lesson() {
   for (const [i, s] of [
     "从示例来源选择 meeting-notes，加入技能库。",
     "创建“日常”套装，选择 Codex 与 Claude Code，再加入示例 Skill。",
-    "保存预填的练习项目目录，预览并确认安装。首次应新增两条软链接。",
+    state.windows ? "保存预填的练习项目目录，预览并确认安装。首次应新增两条目录联接。" : "保存预填的练习项目目录，预览并确认安装。首次应新增两条软链接。",
     "关闭详情，到项目中检查套装。刷新页面，从操作记录重新核验。",
-    "撤销这次安装，检查两条软链接已移除、来源仍在。仅分享脱敏结果。",
+    "撤销这次安装，检查两个安装位置已移除、来源仍在。仅分享脱敏结果。",
   ].entries())
     content.append(box("row", node("span", i + 1, "num"), info(s)));
   content.append(actions(btn("知道了", () => modal.close(), "primary")));
@@ -2301,7 +2301,7 @@ function viewCoverage(start = "", term = "", securityKey = "") {
         r.entries.length +
         " 个安装位置 · " +
         model.links +
-        " 条已识别软链接",
+        (state.windows ? " 条已识别目录链接" : " 条已识别软链接"),
       "helpLine",
     ),
     node(
@@ -2407,7 +2407,7 @@ function sameNameSources(s) {
 function accessTag(s, entries) {
   const link = entries[0].kind === "symlink";
   const label = link
-    ? "软链接" + (entries.length > 1 ? " × " + entries.length : "")
+    ? (entries.every(e => e.junction) ? "目录联接" : entries.some(e => e.junction) ? "目录链接" : "软链接") + (entries.length > 1 ? " × " + entries.length : "")
     : s.source_state === "linked-file"
       ? "主文件为链接"
       : "直接使用真源";
@@ -2448,7 +2448,7 @@ function sourceRelations(s, summary) {
       ),
       box(
         "sourceRelation",
-        node("span", "通过软链接"),
+        node("span", state.windows ? "通过目录联接或软链接" : "通过软链接"),
         node(
           "strong",
           links.length
@@ -2753,7 +2753,7 @@ function inspectPaths(s, compare = false, filters = {}) {
     content.append(
       node(
         "p",
-        "同一 Agent 在同一安装范围有多条软链接，都指向这份真源。可逐条核对路径。",
+        "同一 Agent 在同一安装范围有多个目录链接，都指向这份真源。可逐条核对路径。",
         "helpLine",
       ),
     );
@@ -2810,7 +2810,7 @@ function inspectPaths(s, compare = false, filters = {}) {
           group.append(box("linkLine", path, copyPath(e.path, path)));
           if (e.via_link)
             group.append(
-              node("small", "经另一条软链接转到真源 · " + e.link, "linkHop"),
+              node("small", "经另一条链接转到真源 · " + e.link, "linkHop"),
             );
         }
         if (anyRecord)
@@ -3081,7 +3081,7 @@ function adopt(
     tip(
       after
         ? "这是从 Agent 目录发现的 Skill。先记住原文件目录，下一步再加入套装。保存后即使取消加入也会保留目录，不会移动或安装文件。"
-        : "这是在本机检测到的 Skill。先保存来源，保留已有安装。下一步选择 Agent，只创建指向真源的软链接。",
+        : "这是在本机检测到的 Skill。先保存来源，保留已有安装。下一步选择 Agent，只创建指向真源的链接。",
     ),
   );
   const key = input(content, "Skill 名称", "", s.name);
@@ -3101,7 +3101,7 @@ function adopt(
               if (!item) throw Error("来源发生变化，请刷新后重新选择。");
               after(item);
             });
-          finish("library", "已保存来源。确认安装后才创建软链接。", () => {
+          finish("library", "已保存来源。确认安装后才创建链接。", () => {
             const item = state.catalog.items.find(
               (x) => x.id === s.id && x.source === s.source && x.key,
             );
@@ -3348,7 +3348,7 @@ function singleDialog(
     if (!global) {
       status.textContent = data.associated
         ? "已保存的项目 · " + data.base
-        : "新项目。点“保存项目并预览”会记住目录，确认安装后才创建软链接。";
+        : "新项目。点“保存项目并预览”会记住目录，确认安装后才创建链接。";
       status.className = "projectHint" + (data.associated ? " known" : "");
     }
     const choices = Object.entries(data.targets);
@@ -3363,7 +3363,7 @@ function singleDialog(
     );
     const labels = {
       create: state.windows ? "新建目录联接" : "新建软链接",
-      linked: "已有软链接",
+      linked: state.windows ? "已有目录链接" : "已有软链接",
       original: "直接使用真源",
       conflict: "同名冲突",
       unavailable: "无法写入",
@@ -3402,7 +3402,7 @@ function singleDialog(
       if (!active)
         note = {
           linked: "此路径已指向这份真源，无需重复创建。",
-          original: "原文件就放在这里，无需创建软链接。",
+          original: "原文件就放在这里，无需创建链接。",
           conflict: "已有其他内容，不会覆盖。",
           unavailable: "请检查目录和访问权限。",
         }[v.status];
@@ -3422,7 +3422,7 @@ function singleDialog(
         )
       )
         note = "共享目录已有同一来源，请核对是否需要再建专用路径。";
-      if (v.path?.includes("/.agents/skills/") && !state.practice)
+      if (v.path?.replaceAll("\\", "/").includes("/.agents/skills/") && !state.practice)
         note += global
           ? "此目录可由多个 Agent 读取。"
           : "Codex 和 Antigravity 共用此路径，只建一条链接。";
@@ -3541,7 +3541,7 @@ function singlePreview(s, plan, selected) {
   for (const a of plan.actions) {
     const labels = {
       create: state.windows ? "新建目录联接" : "新建软链接",
-      keep: a.destination === a.source ? "保留真源" : "保留已有软链接",
+      keep: a.destination === a.source ? "保留真源" : state.windows ? "保留已有目录链接" : "保留已有软链接",
       conflict: "同名冲突",
     };
     content.append(
@@ -3553,7 +3553,7 @@ function singlePreview(s, plan, selected) {
           ["codex", "antigravity"].includes(a.adapter) &&
           selected.includes("antigravity") &&
           selected.includes("codex") &&
-          a.destination.includes("/.agents/skills/")
+          a.destination.replaceAll("\\", "/").includes("/.agents/skills/")
             ? "Codex、Antigravity 共用"
             : agent(a.adapter)) +
             " · " +
@@ -3656,7 +3656,7 @@ function libraryView() {
     state.practice
       ? "独立练习 · 在这里阅读示例或安装到练习项目。"
       : waiting
-        ? "点“查看与学习”阅读原件。需要使用时，点“安装管理 → 安装到 Agent 目录”，预览并确认后才创建软链接。"
+        ? "点“查看与学习”阅读原件。需要使用时，点“安装管理 → 安装到 Agent 目录”，预览并确认后才创建链接。"
         : hasUsage
           ? "同一份原件在多个位置安装只显示一行。点击使用次数可查看各 Agent 的使用情况。"
           : "每行对应一份原件。在「全库使用统计」选择记录来源后，可以查看使用次数和最近使用时间。",

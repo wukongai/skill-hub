@@ -1,5 +1,7 @@
 """Additive catalogue operations. Source content always stays with the author."""
 
+
+from . import fslinks
 from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -32,7 +34,7 @@ def directory(value):
 def config_file(root, name, payload, *, previous=None):
     """Check for external edits, keep a byte-for-byte backup, then atomically publish."""
     path = root / name
-    if path.is_symlink() or path.parent.resolve() != path.parent:
+    if fslinks.is_link(path) or path.parent.resolve() != path.parent:
         raise ValueError("配置路径含链接，请先核对。")
     with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         tmp = Path(stream.name)
@@ -46,12 +48,12 @@ def config_file(root, name, payload, *, previous=None):
             path.hardlink_to(tmp)
         else:
             backups = root / "backups"
-            if backups.is_symlink():
+            if fslinks.is_link(backups):
                 raise ValueError("请检查备份目录。")
             backups.mkdir(mode=0o700, exist_ok=True)
             with (backups / (uuid4().hex + "-" + path.name)).open("xb") as backup:
                 backup.write(previous)
-            if path.is_symlink() or path.read_bytes() != previous:
+            if fslinks.is_link(path) or path.read_bytes() != previous:
                 raise ValueError("配置已变化，请刷新重试。")
             tmp.replace(path)
     finally:
@@ -61,7 +63,7 @@ def config_file(root, name, payload, *, previous=None):
 def register(root, source, key=None, *, repository=None, digest=None, listing=None):
     source = directory(source)
     marker = source / "SKILL.md"
-    if marker.is_symlink() or not marker.is_file() or not marker.stat().st_size:
+    if fslinks.is_link(marker) or not marker.is_file() or not marker.stat().st_size:
         raise ValueError("请选中直接包含非空 SKILL.md 的目录。")
     if (
         source == Path.home().resolve()
@@ -72,7 +74,7 @@ def register(root, source, key=None, *, repository=None, digest=None, listing=No
         raise ValueError("不要登记主目录、配置目录或插件缓存。")
     key = identifier(key or source.name)
     registry = root / "registry.yaml"
-    if registry.is_symlink():
+    if fslinks.is_link(registry):
         raise ValueError("不能改写链接配置。")
     previous = registry.read_bytes()
     data = yaml.safe_load(previous)
@@ -108,7 +110,7 @@ def bundle_meta(root, profiles, projects):
             continue
         path = root / "profiles" / f"{name}.yaml"
         if (
-            path.is_symlink()
+            fslinks.is_link(path)
             or path.parent.resolve() != path.parent
             or not path.is_file()
         ):
@@ -135,7 +137,7 @@ def member_sources(root, keys, practice, expected=None):
         marker = source / "SKILL.md"
         if (
             not marker.is_file()
-            or marker.is_symlink()
+            or fslinks.is_link(marker)
             or not marker.stat().st_size
             or "plugins/cache/" in source.as_posix()
             or practice
@@ -159,7 +161,7 @@ def add_members(root, data, practice):
         raise ValueError("请核对套装和成员。")
     name = identifier(data["name"])
     path = root / "profiles" / f"{name}.yaml"
-    if path.is_symlink() or path.parent.resolve() != path.parent or not path.is_file():
+    if fslinks.is_link(path) or path.parent.resolve() != path.parent or not path.is_file():
         raise ValueError("请核对本机套装文件。")
     previous = path.read_bytes()
     profile = yaml.safe_load(previous)

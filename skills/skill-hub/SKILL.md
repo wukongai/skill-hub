@@ -9,7 +9,7 @@ description: 用 Skill Hub 查找、学习和管理 Agent Skill，阅读原件�
 
 ## 启动完整工作台
 
-需要使用完整工作台时，引导用户[下载学员包](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc43/Skill-Hub-1.0.0rc43.zip)。检查解压目录与校验值。Mac 使用“打开我的技能库.command”，Linux 在解压目录运行同一 Bash 脚本。首次需要联网并征得用户同意后准备运行工具。启动后以本机网址为准。仅安装本指南不会自动安装工作台。
+需要使用完整工作台时，引导用户[下载学员包](https://github.com/wukongai/skill-hub/releases/download/v1.0.0/Skill-Hub-1.0.0.zip)。检查解压目录与校验值。Windows 使用 SkillHub-Windows.bat，练习使用 Practice-Windows.bat，安装时选择本地 NTFS 可写目录。Mac 使用“打开我的技能库.command”，Linux 在解压目录运行同一 Bash 脚本。首次需要联网并征得用户同意后准备运行工具。启动后以本机网址为准。仅安装本指南不会自动安装工作台。
 
 ## 课堂演示
 

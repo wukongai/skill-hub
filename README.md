@@ -2,20 +2,20 @@
 
 [English](README.en.md) · [课堂练习](docs/classroom.md) · [本机指南](docs/local.md) · [版本变化](CHANGELOG.md) · [MIT](LICENSE)
 
-**Skill Hub 是本地 Skill 学习与管理工作台。** 从[概览](docs/distribution.md#从概览开始)查找公开 Skill 或选择本机原件，阅读文件和流程，借助 Skill Engineering 检查质量与风险，再决定是否安装到 Agent。当前为训练营学员预发布版 `1.0.0rc43`。本地运行，课堂练习无需账号、联网或真实用户数据。
+**Skill Hub 是本地 Skill 学习与管理工作台。** 从[概览](docs/distribution.md#从概览开始)查找公开 Skill 或选择本机原件，阅读文件和流程，借助 Skill Engineering 检查质量与风险，再决定是否安装到 Agent。当前为训练营学员版 `1.0.0`。本地运行，首次准备完成后，课堂练习无需账号、联网或真实用户数据。
 
 在「我的技能」里，可以对每份原件[查看与学习、安装管理或健康体检](docs/distribution.md#单个-skill-的操作)。想知道最近用过哪些技能，打开[全库使用统计](docs/distribution.md#使用统计与个人笔记)，选择记录来源并点「读取所选记录」。列表会显示近 30 天使用次数和最近使用时间，支持按次数升序或降序排列。点「我的笔记」即可添加标签、评价和备注，点星标收藏。
 
 ## 下载与第一次启动
 
-**[下载 Skill Hub 完整安装包 · Mac 和 Linux](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc43/Skill-Hub-1.0.0rc43.zip)**　[版本说明和校验文件](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0rc43)　[Windows 离线体验](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc43/skill-hub-classroom.html)
+**[下载 Skill Hub 完整安装包 · Windows / Mac / Linux](https://github.com/wukongai/skill-hub/releases/download/v1.0.0/Skill-Hub-1.0.0.zip)**　[版本说明和校验文件](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0)
 
-1. 下载 **Skill-Hub-1.0.0rc43.zip**，完整解压到一个准备长期保留的目录。GitHub 的 Source code 只含源码。无需 Git、账号、MCP 或手写 YAML。
-2. Mac 双击 **打开我的技能库.command**。Linux 在解压目录运行 `bash 打开我的技能库.command`，用 Bash 执行同一份启动脚本。首次保持联网。缺少 uv 时，阅读来源提示，按回车同意或输入 n 取消。脚本会校验所需工具，按需下载 Python，准备个人专用环境。无需管理员权限。
-3. 浏览器打开后看右上角的 **本机管理**。在概览找 Skill，或选择添加本地 Skill。课上练阅读可选择 `source/examples/meeting-notes`。只添加不会安装。想试装和撤销，单独打开 **打开练习.command**，确认右上角为 **独立练习**。
+1. 下载 **Skill-Hub-1.0.0.zip**，完整解压到一个准备长期保留的目录。GitHub 的 Source code 只含源码。无需 Git、账号、MCP 或手写 YAML。
+2. Windows 双击 **SkillHub-Windows.bat**。Mac 双击 **打开我的技能库.command**。Linux 在解压目录运行 `bash 打开我的技能库.command`，用 Bash 执行同一份启动脚本。首次保持联网。缺少 uv 时，阅读来源提示，按回车同意或输入 n 取消。脚本会校验所需工具，按需下载 Python，准备个人专用环境。无需管理员权限。
+3. 浏览器打开后看右上角的 **本机管理**。在概览找 Skill，或选择添加本地 Skill。课上练阅读可选择 `source/examples/meeting-notes`。只添加不会安装。想试装和撤销，Windows 双击 **Practice-Windows.bat**，Mac 双击 **打开练习.command**，Linux 运行 `bash 打开练习.command`，确认右上角为 **独立练习**。
 4. 使用时保持终端窗口开启。按 Ctrl+C 停止，以后双击原来的文件即可。初次准备完成后，阅读、管理、练习可以离线使用。在线查找与下载仍需联网。完整本机体检需另接入 Skill Engineering。
 
-**学员只需一份安装包。** `npx skills add wukongai/skill-hub` 给 Agent 添加使用指南和离线课堂。Windows 原生安装与软链接管理尚未验证，请先使用离线页体验固定数据。
+**学员只需一份安装包。** `npx skills add wukongai/skill-hub` 给 Agent 添加使用指南和离线课堂。Windows 在当前用户可写的本地 NTFS 目录创建目录联接，Mac 和 Linux 创建软链接。两种方式都只维护一份原件，修改原件会同步反映到安装位置。撤销时只移除本次创建且指向未变的链接。
 
 [启动排查与版本更新](docs/distribution.md#首次启动遇到问题)
 
@@ -59,7 +59,7 @@
 在 Mac 上完整解压，双击“打开我的技能库.command”。练习时使用“打开练习.command”。也可以在 wheel 所在目录执行下方命令打开个人技能库，`--from` 指定本地安装包，`--port 0` 自动选择端口。仅手动命令行方式需要自行准备 Python 3.10+ 和 uv。首次运行可能需要联网安装依赖。此命令不替换你原先的工具，关闭终端前用 Ctrl+C 停止服务。
 
 ```sh
-uv tool run --from ./agent_skill_hub-1.0.0rc43-py3-none-any.whl skillhub serve --port 0
+uv tool run --from ./agent_skill_hub-1.0.0-py3-none-any.whl skillhub serve --port 0
 ```
 
 如果要从源码长期安装，在源码根目录执行以下命令。第一行从本地源码安装 CLI，第二行打开独立练习环境。无需手写配置。也可以按上方教程安装 wheel。
@@ -116,6 +116,6 @@ skillhub open --project .
 
 ## 公开预览范围
 
-课堂建议使用近期桌面浏览器。本机 CLI 优先面向 macOS 与 Linux，Windows 原生链接管理尚未验证。真实安装依赖本地文件和权限，未提供在线多租户服务。原始 JSON 和浏览器本地历史可能含个人路径，请只分享核对过的脱敏预览。
+课堂建议使用近期桌面浏览器。Windows 请使用可写的本地 NTFS 目录。真实安装依赖本地文件和权限，未提供在线多租户服务。原始 JSON 和浏览器本地历史可能含个人路径，请只分享核对过的脱敏预览。
 
 开发者可参阅[贡献与测试](CONTRIBUTING.md)。反馈请写明版本、系统、宿主和可复现步骤，附虚构样例，不提交私有目录或原始配置。

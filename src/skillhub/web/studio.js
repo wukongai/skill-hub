@@ -256,7 +256,7 @@ function importDialog(project = null) {
     ? choice(
         form,
         "示例来源",
-        state.examples.map((s) => [s, s.split("/").pop()]),
+        state.examples.map((s) => [s, s.split(/[\\/]/).pop()]),
         state.examples.find((s) => !state.library.some((x) => x.source === s)),
       )
     : input(form, "原文件目录", "粘贴包含 SKILL.md 的目录路径");
@@ -865,7 +865,7 @@ function preview(plan) {
       box(
         "row",
         info(
-          agent(item.adapter) + " · " + item.destination.split("/").pop(),
+          agent(item.adapter) + " · " + item.destination.split(/[\\/]/).pop(),
           "来源　" + item.source,
           item.destination,
         ),
@@ -1372,7 +1372,7 @@ function lesson() {
 }
 const browse = libraryDefaults();
 const localPath = (path) =>
-  path.startsWith(state.catalog.home + "/")
+  (path.startsWith(state.catalog.home + "/") || path.startsWith(state.catalog.home + "\\"))
     ? "~" + path.slice(state.catalog.home.length)
     : path;
 const originName = (s) =>
@@ -1394,7 +1394,7 @@ const methodName = (e) =>
   })[e.method] || "未确认安装方式";
 const kindName = (e) =>
   e.kind === "symlink"
-    ? "软链接"
+    ? (e.junction ? "目录联接" : "软链接")
     : e.linked_file
       ? "主文件为链接"
       : "直接使用真源";
@@ -1583,7 +1583,7 @@ function libraryMatches(s, f) {
   );
 }
 
-const shortName = (path) => path.split("/").pop();
+const shortName = (path) => path.split(/[\\/]/).pop();
 function projectLabels(paths) {
   const names = paths.map(shortName);
   return names.map((name, i) =>
@@ -2144,7 +2144,7 @@ function reviewRow(s, e, projectLabel) {
   const pending = needsDecision(e);
   const isGlobal = e.scope === "global";
   const kind =
-    e.kind === "symlink" ? "软链接" : e.linked_file ? "实体目录" : "真源";
+    e.kind === "symlink" ? (e.junction ? "目录联接" : "软链接") : e.linked_file ? "实体目录" : "真源";
   const title = box(
     "reviewTitle",
     badge(pending ? "待确认" : "保留", pending ? "warn" : ""),
@@ -2505,7 +2505,9 @@ function linkSummary(s, entries, line) {
 function linkInstallNote() {
   return node(
     "p",
-    "只在所选目录创建指向上方真源的软链接，不复制或移动原文件。",
+    state.windows
+      ? "Windows 使用目录联接，共用上方真源。请选可写的本地 NTFS 目录，无需管理员权限。"
+      : "只在所选目录创建指向上方真源的软链接，不复制或移动原文件。",
     "linkInstallNote",
   );
 }
@@ -2674,7 +2676,7 @@ function installManager(s, filters = {}, back = null) {
       add(
         install,
         "install",
-        "选择全局或项目，仅建软链接",
+        state.windows ? "选择全局或项目，仅建目录联接" : "选择全局或项目，仅建软链接",
         installed ? "安装到其他位置" : "安装到 Agent 目录",
       );
     const join = joinButton(s, "mini", back);
@@ -3056,8 +3058,8 @@ function singleButton(
   if (another && s.manageable && (s.key || !state.practice)) {
     b.classList.add("linkInstall");
     b.setAttribute("aria-label", "安装到其他位置");
-    b.setAttribute("aria-description", "仅建软链接，不复制原文件");
-    b.append(node("small", "仅建软链接"));
+    b.setAttribute("aria-description", state.windows ? "仅建目录联接，不复制原文件" : "仅建软链接，不复制原文件");
+    b.append(node("small", state.windows ? "仅建目录联接" : "仅建软链接"));
   }
   if (!s.manageable || (!s.key && state.practice)) {
     b.textContent = s.origin === "plugin" ? "插件管理" : "不可安装";
@@ -3184,7 +3186,7 @@ function singleDialog(
   selected = [],
   back = null,
 ) {
-  show("软链接安装 · " + s.name, true);
+  show((state.windows ? "目录联接安装 · " : "软链接安装 · ") + s.name, true);
   content.append(sourcePanel(s), linkInstallNote());
   const signal = dialogLife.signal;
   let request = 0,
@@ -3360,7 +3362,7 @@ function singleDialog(
       [...selectedAgents].filter((k) => available.includes(k)),
     );
     const labels = {
-      create: "新建软链接",
+      create: state.windows ? "新建目录联接" : "新建软链接",
       linked: "已有软链接",
       original: "直接使用真源",
       conflict: "同名冲突",
@@ -3434,7 +3436,7 @@ function singleDialog(
       options.append(control);
     }
     hints.textContent = available.length
-      ? "确认后，只在勾选的目录创建软链接，原文件不动。"
+      ? (state.windows ? "仅在勾选的目录创建联接。请使用可写的本地 NTFS 目录，无需管理员权限。真源变更即时可见。" : "确认后，只在勾选的目录创建软链接，原文件不动。")
       : choices.length &&
           choices.every(([, t]) => ["linked", "original"].includes(t.status))
         ? "这里已经有这份 Skill，无需重复安装。"
@@ -3532,13 +3534,13 @@ function singlePreview(s, plan, selected) {
     box(
       "lineHeading linkTitle",
       node("h3", target),
-      badge("新增 " + amount("create") + " 条软链接"),
+      badge("新增 " + amount("create") + (state.windows ? " 条目录联接" : " 条软链接")),
     ),
   );
   if (!global) content.append(node("p", plan.project, "realPath"));
   for (const a of plan.actions) {
     const labels = {
-      create: "新建软链接",
+      create: state.windows ? "新建目录联接" : "新建软链接",
       keep: a.destination === a.source ? "保留真源" : "保留已有软链接",
       conflict: "同名冲突",
     };
@@ -3589,7 +3591,7 @@ function singlePreview(s, plan, selected) {
       if (!global) preferredProject = record.project;
       finish(
         global ? "installs" : "projects",
-        "安装后已复核 " + record.created.length + " 条新软链接。",
+        "安装后已复核 " + record.created.length + (state.windows ? " 条新目录联接。" : " 条新软链接。"),
         () => recordDialog(record),
       );
     },

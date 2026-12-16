@@ -1,5 +1,7 @@
 """Local Skill directories supported by the workbench. No host is launched."""
 
+
+from . import fslinks
 from pathlib import Path
 
 NAMES = {
@@ -39,11 +41,11 @@ RESERVED = {
 
 
 def shared_readers(relative, scope):
-    if str(relative) == ".agents/skills":
+    if Path(relative).as_posix() == ".agents/skills":
         return ["antigravity", "kimi-code", "gemini-cli"] + (
             ["grok-build"] if scope == "global" else []
         )
-    if str(relative) == ".claude/skills":
+    if Path(relative).as_posix() == ".claude/skills":
         return ["grok-build"]
     return []
 
@@ -64,7 +66,7 @@ def install_dir(root, name, scope):
     if name not in PRACTICE and scope == "global":
         return Path(defaults[name])
     rel = load_adapter(root, name).entrypoint
-    if str(rel) != defaults[name] and (scope == "global" or name not in PRACTICE):
+    if rel.as_posix() != defaults[name] and (scope == "global" or name not in PRACTICE):
         raise ValueError("请核对 Agent 的标准安装位置。")
     return rel
 
@@ -77,7 +79,7 @@ def scan_dirs(root, scope, practice):
         if name in PRACTICE:
             if not (root / "adapters" / f"{name}.yaml").is_file():
                 continue
-            relative = str(load_adapter(root, name).entrypoint)
+            relative = load_adapter(root, name).entrypoint.as_posix()
         else:
             relative = (GLOBAL if scope == "global" else PROJECT)[name]
         result.setdefault(relative, name)
@@ -93,14 +95,14 @@ def children(folder, agent):
             continue
         if (
             agent == "hermes"
-            and not item.is_symlink()
+            and not fslinks.is_link(item)
             and item.is_dir()
             and not (item / "SKILL.md").exists()
         ):
             for skill in sorted(item.iterdir()):
                 if not skill.name.startswith(".") and (
-                    skill.is_symlink() or (skill / "SKILL.md").is_file()
+                    fslinks.is_link(skill) or (skill / "SKILL.md").is_file()
                 ):
                     yield skill
-        elif item.is_dir() or item.is_symlink() or agent != "hermes":
+        elif item.is_dir() or fslinks.is_link(item) or agent != "hermes":
             yield item

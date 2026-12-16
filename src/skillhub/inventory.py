@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +30,7 @@ def _scan_entrypoint(
         return []
     entries: list[dict[str, Any]] = []
     for item in sorted(entrypoint.iterdir(), key=lambda value: value.name.lower()):
-        is_link = item.is_symlink()
+        is_link = fslinks.is_link(item)
         broken = is_link and not item.exists()
         resolved = item.resolve() if item.exists() else None
         key = source_to_key.get(resolved) if resolved else None

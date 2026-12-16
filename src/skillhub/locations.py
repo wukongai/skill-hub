@@ -1,5 +1,7 @@
 """Read actual Skill entry points without changing their registration or execution."""
 
+
+from . import fslinks
 from collections import deque
 import errno
 import stat
@@ -25,7 +27,7 @@ def lock_hints(base, scope):
     )
     try:
         if (
-            location.is_symlink()
+            fslinks.is_link(location)
             or not location.is_file()
             or location.stat().st_size > 2_000_000
         ):
@@ -71,7 +73,7 @@ def annotate(root, state, items, home):
                     item.update(
                         origin="tencent", repository="skillhub.cn/" + link[len(CN) :]
                     )
-        if "plugins/cache/" in item["source"]:
+        if "plugins/cache/" in Path(item["source"]).as_posix():
             item["origin"] = "plugin"
         if not item["available"]:
             item["source_state"] = "unavailable"
@@ -116,10 +118,10 @@ def link_dependencies(entry, known):
     if path.resolve(strict=True) != Path(entry["target"]):
         raise ValueError("Link changed since the scan")
     if entry["kind"] != "symlink":
-        if path.is_symlink():
+        if fslinks.is_link(path):
             raise ValueError("Directory changed since the scan")
         return set()
-    if str(path.readlink()) != entry["link"]:
+    if str(fslinks.target(path)) != entry["link"]:
         raise ValueError("Link changed since the scan")
     pending = deque(Path(entry["link"]).parts)
     current = path.parent
@@ -132,7 +134,7 @@ def link_dependencies(entry, known):
             continue
         step = current / part
         info = step.lstat()
-        if stat.S_ISLNK(info.st_mode):
+        if stat.S_ISLNK(info.st_mode) or fslinks.junction_info(info):
             remaining -= 1
             if remaining < 0:
                 raise ValueError("Unable to verify the complete link chain")
@@ -140,7 +142,7 @@ def link_dependencies(entry, known):
             key = (info.st_dev, info.st_ino)
             if key in known:
                 found.add(known[key])
-            pending.extendleft(reversed(step.readlink().parts))
+            pending.extendleft(reversed(fslinks.target(step).parts))
         else:
             current = step
     if not current.samefile(entry["target"]):
@@ -229,7 +231,7 @@ def missing_main(target, home, base):
                 if child.name.startswith(".") or not child.is_dir(follow_symlinks=False):
                     continue
                 marker = Path(child.path) / "SKILL.md"
-                if not marker.is_symlink() and marker.is_file():
+                if not fslinks.is_link(marker) and marker.is_file():
                     return {"missing": "nested", "child": child.name}
         return {"missing": result}
     except OSError:
@@ -344,7 +346,10 @@ def read_catalog(root, state, project, practice):
                     name=path.name,
                 )
                 try:
-                    link = stat.S_ISLNK(path.lstat().st_mode)
+                    info = path.lstat()
+                    link = stat.S_ISLNK(info.st_mode) or fslinks.junction_info(info)
+                    if fslinks.junction_info(info):
+                        entry["junction"] = True
                     try:
                         target = path.resolve(strict=True)
                     except (OSError, RuntimeError) as exc:
@@ -360,7 +365,7 @@ def read_catalog(root, state, project, practice):
                             dict(
                                 entry,
                                 status="broken" if link and missing else "unreadable",
-                                link=str(path.readlink()) if link and missing else "",
+                                link=str(fslinks.target(path)) if link and missing else "",
                             )
                         )
                         continue
@@ -379,13 +384,13 @@ def read_catalog(root, state, project, practice):
                             and exc.errno != errno.ELOOP
                         ):
                             raise
-                        if main.is_symlink():
+                        if fslinks.is_link(main):
                             issues.append(
                                 dict(
                                     entry,
                                     path=str(path / "SKILL.md"),
                                     status="broken",
-                                    link=str(main.readlink()),
+                                    link=str(fslinks.target(main)),
                                     main_link=True,
                                     container=str(target),
                                 )
@@ -398,7 +403,7 @@ def read_catalog(root, state, project, practice):
                                 entry,
                                 status="invalid",
                                 target=str(target),
-                                link=str(path.readlink()) if link else "",
+                                link=str(fslinks.target(path)) if link else "",
                                 **missing_main(target, home, base),
                             )
                         )
@@ -406,11 +411,11 @@ def read_catalog(root, state, project, practice):
                     entry.update(
                         kind="symlink" if link else "directory",
                         target=str(target),
-                        link=str(path.readlink()) if link else "",
+                        link=str(fslinks.target(path)) if link else "",
                     )
                     # A relative link need not be a chain. Check its immediate hop.
                     entry["via_link"] = (
-                        link and (path.parent / entry["link"]).is_symlink()
+                        link and fslinks.is_link(path.parent / entry["link"])
                     )
                     entry["evidence"] = receipts.get((agent, str(path), str(target)))
                     row(target)["entries"].append(entry)

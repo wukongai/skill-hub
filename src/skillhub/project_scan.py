@@ -1,5 +1,7 @@
 """Read only conventional project directories. Never follow symlink parents."""
 
+
+from . import fslinks
 import os
 from pathlib import Path
 from itertools import islice
@@ -66,6 +68,7 @@ def discover(home, relatives, practice):
                             if not e.name.startswith(".")
                             and e.name not in SKIP
                             and e.is_dir(follow_symlinks=False)
+                            and not fslinks.junction(Path(e.path))
                         ),
                         MAX_CHILDREN + 1,
                     )
@@ -89,7 +92,7 @@ def discover(home, relatives, practice):
             remaining -= 1
             try:
                 if not any(
-                    (current / d).is_dir() and not (current / d).is_symlink()
+                    (current / d).is_dir() and not fslinks.is_link(current / d)
                     for d in probes
                 ):
                     continue
@@ -105,7 +108,7 @@ def discover(home, relatives, practice):
                     with os.scandir(folder) as skills:
                         if any(
                             not s.name.startswith(".")
-                            and (s.is_symlink() or s.is_dir(follow_symlinks=False))
+                            and (fslinks.is_link(Path(s.path)) or s.is_dir(follow_symlinks=False))
                             for s in skills
                         ):
                             result["projects"][str(current)] = kind

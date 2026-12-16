@@ -1,5 +1,7 @@
 """Preview a public repository and import a single, digest-pinned snapshot."""
 
+
+from . import fslinks
 import hashlib
 import io
 from pathlib import Path
@@ -147,7 +149,7 @@ def store_snapshot(
     ):
         raise ValueError("快照或所选目录已变化，请重新预览。")
     base = root / "imports"
-    if base.is_symlink():
+    if fslinks.is_link(base):
         raise ValueError("导入目录不能是链接。")
     base.mkdir(exist_ok=True, mode=0o700)
     staging = Path(tempfile.mkdtemp(dir=base, prefix="snapshot-"))

@@ -1,6 +1,6 @@
 """Constrained local folder reader for catalogued Skills. No content execution."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from itertools import islice
 import os
 from pathlib import Path
@@ -46,13 +46,67 @@ def excluded(name):
         or name in _SKIP
         or _PRIVATE.search(name)
         or "\\" in name
+        or (os.name == "nt" and (":" in name or name.endswith((" ", ".")) or Path(name).is_reserved()))
         or not name.isprintable()
     )
+
+
+def _pin_windows(path, stack):
+    """Prevent replacement of any parent while enumerating or reading a file."""
+    import _winapi
+    # FILE_READ_ATTRIBUTES, no FILE_SHARE_DELETE, open reparse point itself.
+    handle = _winapi.CreateFile(str(path), 0x80, 3, 0, 3, 0x02200000, 0)
+    stack.callback(_winapi.CloseHandle, handle)
+    info = path.lstat()
+    if (getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or not stat.S_ISDIR(info.st_mode) or path.resolve(strict=True) != path):
+        raise OSError("目录不允许重定向")
+
+
+@contextmanager
+def _open_file(parent, name):
+    if os.name != "nt":
+        flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(name, flags, dir_fd=parent), "rb") as stream:
+            yield stream
+        return
+    import _winapi
+    import msvcrt
+
+    path = parent / name
+    # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT.
+    handle = _winapi.CreateFile(str(path), 0x80000000, 1, 0, 3, 0x00200000, 0)
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        _winapi.CloseHandle(handle)
+        raise
+    with os.fdopen(fd, "rb") as stream:
+        info = path.lstat()
+        if restriction(name, info) or not os.path.samestat(info, os.fstat(fd)):
+            raise ValueError("文件不是可读取的普通文件。")
+        yield stream
+
+
+def _info(parent, name):
+    if os.name == "nt":
+        return (parent / name).lstat()
+    return os.stat(name, dir_fd=parent, follow_symlinks=False)
 
 
 @contextmanager
 def directory(source, parts=()):
     root = Path(source)
+    if os.name == "nt":
+        if not root.is_absolute() or root.drive.startswith(chr(92)*2):
+            raise ValueError("请在本地磁盘打开原件。")
+        with ExitStack() as stack:
+            current = Path(root.anchor)
+            for name in (*root.parts[1:], *parts):
+                current = current / name
+                _pin_windows(current, stack)
+            yield current
+        return
     if (
         not root.is_absolute()
         or root.resolve(strict=True) != root
@@ -71,7 +125,7 @@ def directory(source, parts=()):
 
 
 def restriction(name, info):
-    if stat.S_ISLNK(info.st_mode):
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         return "软链接，未跟随"
     if not stat.S_ISREG(info.st_mode):
         return "特殊文件"
@@ -91,11 +145,10 @@ def read(source, path):
     name = parts[-1]
     try:
         with directory(source, parts[:-1]) as fd:
-            reason = restriction(name, os.stat(name, dir_fd=fd, follow_symlinks=False))
+            reason = restriction(name, _info(fd, name))
             if reason:
                 raise ValueError(reason)
-            flags = os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0)
-            with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as f:
+            with _open_file(fd, name) as f:
                 reason = restriction(name, os.fstat(f.fileno()))
                 if reason:
                     raise ValueError(reason)
@@ -133,12 +186,21 @@ def outline(source):
             item = {"path": "/".join(parts), "kind": "file"}
             files.append(item)
             try:
-                info = os.stat(name, dir_fd=fd, follow_symlinks=False)
+                info = _info(fd, name)
+                if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    item["reason"] = "链接或重定向，未跟随"
+                    continue
                 if stat.S_ISDIR(info.st_mode):
                     item["kind"] = "folder"
                     if len(parts) >= MAX_DEPTH or not budget:
                         item["reason"] = "已达浏览上限"
                         truncated = True
+                        continue
+                    if os.name == "nt":
+                        with ExitStack() as subdirs:
+                            child = fd / name
+                            _pin_windows(child, subdirs)
+                            visit(child, parts)
                         continue
                     child = os.open(name, _DIR, dir_fd=fd)
                     try:

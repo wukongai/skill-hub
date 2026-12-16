@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import argparse
 import json
 import os
@@ -90,9 +92,9 @@ def scan_links(root: Path, project: Path) -> list[LinkIssue]:
         if not entrypoint.is_dir():
             continue
         for item in sorted(entrypoint.iterdir()):
-            if not item.is_symlink():
+            if not fslinks.is_link(item):
                 continue
-            target = Path(os.readlink(item))
+            target = fslinks.target(item)
             if not item.exists():
                 issues.append(LinkIssue("broken", item, target))
             elif item.resolve() not in known_sources:
@@ -119,11 +121,11 @@ def scan_drift(
         for key in profile.enable:
             skill = registry[key]
             dest = entrypoint / skill.display_name
-            if not (dest.is_symlink() and dest.resolve() == skill.source.resolve()):
+            if not (fslinks.is_link(dest) and dest.resolve() == skill.source.resolve()):
                 missing.append(dest)
         if entrypoint.is_dir():
             for item in sorted(entrypoint.iterdir()):
-                if not item.is_symlink():
+                if not fslinks.is_link(item):
                     continue
                 key = source_to_key.get(item.resolve())
                 if key is not None and key not in enabled:
@@ -174,7 +176,7 @@ def precheck_tasks(tasks: list[LinkTask]) -> None:
                 f"source 缺少 SKILL.md: {skill.key} → {skill.source / 'SKILL.md'}"
             )
     for task in tasks:
-        if task.dest.exists() and not task.dest.is_symlink():
+        if task.dest.exists() and not fslinks.is_link(task.dest):
             problems.append(
                 f"目标已被真实文件/目录占用,拒绝覆盖: {task.dest}\n"
                 f"  建议: 人工确认后移走该路径,或从 profile 中移除对应 skill"
@@ -195,21 +197,23 @@ def apply_profile(
     for task in tasks:
         source = task.skill.source
         dest = task.dest
-        if dest.is_symlink():
+        if fslinks.is_link(dest):
             if dest.resolve() == source.resolve():
                 continue
             if dry_run:
                 print(f"relink {dest} -> {source}")
             else:
+                if fslinks.junction(dest):
+                    raise SystemExit("已有目录联接指向其他原件，请核对后再操作。")
                 dest.unlink()
-                dest.symlink_to(source)
+                fslinks.create(dest, source)
                 print(f"relinked {dest} -> {source}")
         else:
             if dry_run:
                 print(f"link {dest} -> {source}")
             else:
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.symlink_to(source)
+                fslinks.create(dest, source)
                 print(f"linked {dest} -> {source}")
         changed += 1
     if changed == 0:

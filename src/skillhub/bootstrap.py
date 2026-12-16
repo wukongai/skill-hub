@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import os
 from pathlib import Path
 
@@ -40,7 +42,7 @@ def initialize(root: Path) -> list[Path]:
     created = []
     for folder in ("adapters", "profiles"):
         directory = root / folder
-        if directory.is_symlink():
+        if fslinks.is_link(directory):
             raise ValueError(f"配置目录是链接，请先核对 {directory}")
         directory.mkdir(exist_ok=True)
     for name in SEEDS:
@@ -50,7 +52,7 @@ def initialize(root: Path) -> list[Path]:
             with dest.open("xb") as out:
                 out.write(data)
         except FileExistsError:
-            if dest.is_symlink() or not dest.is_file():
+            if fslinks.is_link(dest) or not dest.is_file():
                 raise ValueError(f"请检查已有配置路径 {dest}") from None
         else:
             created.append(dest)

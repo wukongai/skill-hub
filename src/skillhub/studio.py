@@ -1,5 +1,7 @@
 """Same-origin manager. The independent inspector never mounts this handler."""
 
+
+from . import fslinks
 import json
 import os
 import stat
@@ -27,7 +29,8 @@ def snapshot(root, project, practice):
     result.update(
         version=__version__,
         local_audit=bool(os.environ.get("SKILLHUB_ENGINEERING_CLI")) and not practice,
-        folder_picker=PLATFORM == "darwin" and not practice,
+        folder_picker=PLATFORM in ("darwin", "win32") and not practice,
+        windows=PLATFORM == "win32",
         finder=PLATFORM == "darwin",
         practice=practice,
         suggested=str(project or ""),
@@ -148,7 +151,7 @@ def check_destination(root, base, agent, source, display):
 def single_destination(root, base, agent, source, display, *, checking=False):
     """Reuse an existing same-name installation in this Agent's other scan directory."""
     dest = check_destination(root, base, agent, source, display)
-    if dest.is_symlink() or dest.exists():
+    if fslinks.is_link(dest) or dest.exists():
         return dest
     scope = "global" if base == Path.home().resolve() else "project"
     for owner, relative in hosts.EXTRA_READS[scope]:
@@ -186,7 +189,7 @@ def single(root, route, data, practice):
         ):
             raise ValueError("请选择已登记的 Skill 和目标 Agent。")
         source = skill.source.resolve(strict=True)
-        if "plugins/cache/" in str(source) or (source / "SKILL.md").is_symlink():
+        if "plugins/cache/" in source.as_posix() or (source / "SKILL.md").is_symlink():
             raise ValueError("插件缓存或链接声明不可直接分发。")
         if practice and not source.is_relative_to(root.parent):
             raise ValueError("仅允许练习来源。")
@@ -247,7 +250,7 @@ def read_skill(item, limit):
     if not folder.is_absolute() or folder.resolve(strict=True) != folder:
         raise ValueError("原目录已变化，请刷新技能库。")
     marker = folder / "SKILL.md"
-    if marker.is_symlink() or not marker.is_file():
+    if fslinks.is_link(marker) or not marker.is_file():
         raise ValueError("请在原目录中核对 SKILL.md 文件。")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     with os.fdopen(os.open(marker, flags), "rb") as stream:
@@ -267,7 +270,7 @@ def open_source_folder(item):
         or not folder.is_dir()
         or folder.resolve(strict=True) != folder
         or not marker.is_file()
-        or marker.is_symlink()
+        or fslinks.is_link(marker)
     ):
         raise ValueError("原文件目录已变化，请刷新技能库。")
     return open_directory(folder)
@@ -288,10 +291,10 @@ def open_review_folder(item, data):
             continue
         path = Path(entry["path"])
         if (
-            path.is_symlink()
+            fslinks.is_link(path)
             and path.parent.resolve(strict=True) == path.parent
             and path.parent.is_relative_to(Path(entry["project"]))
-            and str(path.readlink()) == entry["link"]
+            and str(fslinks.target(path)) == entry["link"]
             and str(path.resolve(strict=True)) == item["source"]
         ):
             return open_directory(path.parent)
@@ -343,7 +346,7 @@ def alert_folders(state):
     for item in catalog["items"]:
         if item["key"] and not item["available"]:
             source = Path(item["source"])
-            if source != home and source.is_dir() and not source.is_symlink():
+            if source != home and source.is_dir() and not fslinks.is_link(source):
                 offer(source, "source", "directory", source)
             else:
                 offer(source, "source")
@@ -398,6 +401,12 @@ def open_alert_folder(root, project, practice, data):
 
 
 def open_directory(folder):
+    if PLATFORM == "win32":
+        try:
+            os.startfile(str(folder), "open")
+        except OSError as exc:
+            raise ValueError("无法打开目录，请在资源管理器中检查路径。") from exc
+        return {"opened": True}
     if PLATFORM == "darwin":
         command = ["/usr/bin/open", "-a", "Finder", str(folder)]
     elif PLATFORM.startswith("linux") and Path("/usr/bin/xdg-open").is_file():
@@ -418,6 +427,21 @@ def open_directory(folder):
 
 
 def pick_project(root, practice, data):
+    if not practice and not data and PLATFORM == "win32":
+        ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        try:
+            result = subprocess.run(
+                [str(ps), "-NoProfile", "-STA", "-Command",
+                 "Add-Type -AssemblyName System.Windows.Forms; "
+                 "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
+                 "$d=New-Object Windows.Forms.FolderBrowserDialog; "
+                 "if ($d.ShowDialog() -eq 'OK') { [Console]::Write($d.SelectedPath) }"],
+                capture_output=True, timeout=120, check=True,
+            )
+            selected = result.stdout.decode("utf-8")
+        except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
+            raise ValueError("未能选择目录，请直接粘贴项目路径。") from exc
+        return {"project": str(library.project_path(root, selected)) if selected else None}
     if practice or data or PLATFORM != "darwin":
         raise ValueError("当前模式无法选择文件夹。")
     script = (
@@ -455,8 +479,8 @@ def target_status(root, data, practice):
     marker = source / "SKILL.md"
     if (
         not marker.is_file()
-        or marker.is_symlink()
-        or "plugins/cache/" in str(source)
+        or fslinks.is_link(marker)
+        or "plugins/cache/" in source.as_posix()
         or (practice and not source.is_relative_to(root.parent))
     ):
         raise ValueError("原文件已更改或不支持分发，请刷新。")
@@ -926,7 +950,7 @@ def practice_paths():
     """Seed two example sources, never any assignments or links."""
     base = Path.home().resolve() / ".skillhub-practice"
     for part in (base, base / "hub", base / "练习项目", base / "示例来源"):
-        if part.is_symlink():
+        if fslinks.is_link(part):
             raise ValueError("练习目录不能是链接。")
         part.mkdir(exist_ok=True, mode=0o700)
     for name, desc in (
@@ -934,7 +958,7 @@ def practice_paths():
         ("copy-check", "检查文案中的错别字"),
     ):
         folder = base / "示例来源" / name
-        if folder.is_symlink():
+        if fslinks.is_link(folder):
             raise ValueError("练习来源不能是链接。")
         folder.mkdir(exist_ok=True)
         path = folder / "SKILL.md"

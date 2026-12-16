@@ -1,0 +1,76 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+chcp 65001 >nul
+set "SH_KIT=%~dp0"
+set "SH_WHEEL=%~dp0@WHEEL@"
+set "SH_HASH=@HASH@"
+set "SH_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+if not defined LOCALAPPDATA goto :location
+set "SH_CACHE=%LOCALAPPDATA%\SkillHub"
+set "SH_ENV=%SH_CACHE%\runtime-%SH_HASH%"
+set "SH_PY=%SH_ENV%\Scripts\python.exe"
+set "UV_PYTHON_INSTALL_DIR=%SH_CACHE%\python"
+set "UV_CACHE_DIR=%SH_CACHE%\uv-cache"
+set "UV_LINK_MODE=copy"
+if not exist "%SH_WHEEL%" goto :missing
+if not exist "%SH_PS%" goto :location
+"%SH_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath $env:SH_WHEEL -Algorithm SHA256).Hash -ne $env:SH_HASH) { exit 1 }"
+if errorlevel 1 goto :corrupt
+if exist "%SH_PY%" if exist "%SH_ENV%\.complete" goto :start
+if exist "%SH_ENV%" goto :incomplete
+echo Skill Hub - @MODE@
+echo 首次运行需要联网下载并校验 uv，准备 Python 和技能库工具。仅写入当前用户的个人目录。
+echo 来源 files.pythonhosted.org、GitHub 的 Python 运行时与 PyPI。无需管理员权限。
+set "SH_ANSWER="
+set /p "SH_ANSWER=按回车继续，输入 N 取消 / Enter to continue, N to cancel: "
+if defined SH_ANSWER exit /b 0
+set "SH_ARCH=%PROCESSOR_ARCHITECTURE%"
+if defined PROCESSOR_ARCHITEW6432 set "SH_ARCH=%PROCESSOR_ARCHITEW6432%"
+if /I "%SH_ARCH%"=="AMD64" goto :amd
+if /I "%SH_ARCH%"=="ARM64" goto :arm
+echo 请使用 64 位 Windows 10 或更新的系统。
+goto :stop
+:amd
+set "SH_URL=https://files.pythonhosted.org/packages/ff/a0/95d22d524bd3b4708043d65035f02fc9656e5fb6e0aaef73510313b1641b/uv-0.11.3-py3-none-win_amd64.whl"
+set "SH_UV_HASH=68fda574f2e5e7536a2b747dcea88329a71aad7222317e8f4717d0af8f99fbd4"
+goto :setup
+:arm
+set "SH_URL=https://files.pythonhosted.org/packages/f8/6d/3f0b90a06e8c4594e11f813651756d6896de6dd4461f554fd7e4984a1c4f/uv-0.11.3-py3-none-win_arm64.whl"
+set "SH_UV_HASH=92ffc4d521ab2c4738ef05d8ef26f2750e26d31f3ad5611cdfefc52445be9ace"
+:setup
+set "SH_TEMP=%SH_CACHE%\setup-%RANDOM%-%RANDOM%-%RANDOM%"
+mkdir "%SH_TEMP%" || goto :location
+set "SH_UV=%SH_TEMP%\uv.exe"
+echo 正在准备用户运行环境，请稍候。
+"%SH_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;$file=Join-Path $env:SH_TEMP 'uv.whl';Invoke-WebRequest -Uri $env:SH_URL -UseBasicParsing -OutFile $file -TimeoutSec 180;if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $env:SH_UV_HASH) {throw 'uv checksum mismatch'};Add-Type -AssemblyName System.IO.Compression.FileSystem;$zip=[IO.Compression.ZipFile]::OpenRead($file);try {$entry=$zip.GetEntry('uv-0.11.3.data/scripts/uv.exe');[IO.Compression.ZipFileExtensions]::ExtractToFile($entry,$env:SH_UV)} finally {$zip.Dispose()}"
+if errorlevel 1 goto :setup_error
+"%SH_UV%" venv --no-config --managed-python --python 3.13 "%SH_TEMP%\env" || goto :setup_error
+"%SH_UV%" pip install --no-config --python "%SH_TEMP%\env\Scripts\python.exe" --only-binary :all: "%SH_WHEEL%" || goto :setup_error
+"%SH_TEMP%\env\Scripts\python.exe" -I -X utf8 -m skillhub.cli --help >nul || goto :setup_error
+echo %SH_HASH%>"%SH_TEMP%\env\.complete"
+"%SH_PS%" -NoLogo -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop';[IO.Directory]::Move((Join-Path $env:SH_TEMP 'env'),$env:SH_ENV)"
+if errorlevel 1 goto :setup_error
+del /q "%SH_TEMP%\uv.whl" "%SH_UV%" >nul 2>nul
+rmdir "%SH_TEMP%" >nul 2>nul
+:start
+echo 正在打开 Skill Hub - @MODE@。保留本窗口，按 Ctrl+C 停止。
+"%SH_PY%" -I -X utf8 -u -m skillhub.cli serve @FLAGS@--port 0
+if errorlevel 1 goto :setup_error
+exit /b 0
+:corrupt
+echo 安装文件校验未通过，请重新下载官方完整包。
+goto :stop
+:missing
+echo 未找到安装文件，请完整解压 ZIP 并保留所有文件。
+goto :stop
+:incomplete
+echo 运行环境不完整。请关闭工作台，按照“开始使用.html”的修复步骤操作。
+goto :stop
+:location
+echo 请使用可写的本地目录，确认系统已提供 Windows PowerShell。
+goto :stop
+:setup_error
+echo 启动失败。请检查网络、用户目录权限和上方提示，稍后重试。不要关闭系统保护。
+:stop
+pause
+exit /b 1

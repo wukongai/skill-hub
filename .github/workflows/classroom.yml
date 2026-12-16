@@ -1,0 +1,153 @@
+name: Classroom ZIP
+on:
+  push:
+    branches: ['codex/classroom-final']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build markdown-it-py
+      - run: python -m build --wheel
+      - run: python -B scripts/build_learner_kit.py . "$RUNNER_TEMP/learner"
+      - run: python -B scripts/check_learner_kit.py "$RUNNER_TEMP/learner"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classroom-package
+          path: |
+            ${{ runner.temp }}/learner/Skill-Hub-*.zip
+            ${{ runner.temp }}/learner/SHA256SUMS
+          if-no-files-found: error
+  test-kit:
+    needs: package
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: classroom-package
+          path: incoming
+      - name: Verify the same archive on every system
+        run: python -c "from pathlib import Path;import hashlib;d=Path('incoming');z,=d.glob('*.zip');h=hashlib.sha256(z.read_bytes()).hexdigest();print(h,z.name);assert (d/'SHA256SUMS').read_text().strip()==h+'  '+z.name"
+      - name: Launch from a fresh Mac or Linux home
+        if: runner.os != 'Windows'
+        run: |
+          unzip -q incoming/*.zip -d "$RUNNER_TEMP/学员 实测"
+          python -u scripts/classroom-smoke.py "$RUNNER_TEMP/学员 实测"/Skill-Hub-*
+      - name: Extract Windows kit to a local NTFS folder
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,Version,OSArchitecture
+          if ((Get-Volume -DriveLetter C).FileSystem -ne 'NTFS') { throw 'Expected NTFS' }
+          $zip = Get-ChildItem incoming\Skill-Hub-*.zip
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath 'C:\SkillHubClass\学员 实测'
+          Copy-Item scripts\classroom-smoke.py C:\SkillHubClass
+          "KIT_DIR=C:\SkillHubClass\学员 实测\$($zip.BaseName)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Launch both BAT files as a new non-administrator on this disposable VM
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'C:\SkillHubClass'
+          $name = 'SkillHubLearner'
+          $secret = ConvertTo-SecureString (([guid]::NewGuid().ToString('N')) + 'a8!Z') -AsPlainText -Force
+          $user = New-LocalUser -Name $name -Password $secret
+          $users = Get-LocalGroup -SID 'S-1-5-32-545'
+          if (-not (Get-LocalGroupMember -Group $users | Where-Object SID -eq $user.SID)) {
+            Add-LocalGroupMember -Group $users -Member $user
+          }
+          $cred = [PSCredential]::new("$env:COMPUTERNAME\$name", $secret)
+          icacls.exe $root /grant "${name}:(OI)(CI)M" | Out-Null
+          if ($LASTEXITCODE) { throw 'Cannot grant test folder access' }
+          New-Item -Path "$root\temp" -ItemType Directory | Out-Null
+          $python = (Get-Command python.exe).Source
+          $runner = @(
+            '@echo off',
+            'set "TEMP=C:\SkillHubClass\temp"',
+            'set "TMP=C:\SkillHubClass\temp"',
+            ('"' + $python + '" -I -X utf8 -u classroom-smoke.py "' + $env:KIT_DIR + '" > result.txt 2>&1'),
+            'exit /b %errorlevel%'
+          )
+          $runner[0] = '@chcp 65001 >nul'
+          [IO.File]::WriteAllLines("$root\test.cmd", $runner, [Text.UTF8Encoding]::new($false))
+          $proc = Start-Process -FilePath $env:ComSpec -Credential $cred -LoadUserProfile -WorkingDirectory $root -ArgumentList '/d /c C:\SkillHubClass\test.cmd' -Wait -PassThru
+          Get-Content -Encoding UTF8 "$root\result.txt"
+          if ($proc.ExitCode -ne 0) { throw 'Student environment check failed' }
+      - name: Capture the Explorer folder pane when a desktop is available
+        if: success() && runner.os == 'Windows'
+        shell: powershell
+        timeout-minutes: 2
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public class FolderPane {
+            [DllImport("user32.dll")] public static extern IntPtr FindWindowEx(IntPtr a,IntPtr b,string c,string d);
+            [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr w,IntPtr h,uint f);
+            [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr w,out Rect r);
+            public struct Rect {public int x,y,w,h;}
+          }
+          '@
+          $shell = New-Object -ComObject Shell.Application
+          $shell.Open($env:KIT_DIR)
+          for ($i=0; $i -lt 12; $i++) {
+            Start-Sleep -Seconds 1
+            $win = $shell.Windows() | Where-Object { $_.Document.Folder.Self.Path -eq $env:KIT_DIR } | Select-Object -First 1
+            if ($win) { break }
+          }
+          if (!$win) { Write-Host 'No interactive desktop'; exit 0 }
+          $win.Width=1050
+          $win.Height=510
+          $win.Document.CurrentViewMode=4
+          Start-Sleep -Seconds 2
+          $pane = [FolderPane]::FindWindowEx([IntPtr]$win.HWND,0,'ShellTabWindowClass',$null)
+          if ($pane -eq 0) {exit 0}
+          $pane = [FolderPane]::FindWindowEx($pane,0,'SHELLDLL_DefView',$null)
+          if ($pane -eq 0) {exit 0}
+          $rect = New-Object FolderPane+Rect
+          if ([FolderPane]::GetClientRect($pane,[ref]$rect) -and $rect.w -gt 400) {
+            $bmp = [Drawing.Bitmap]::new($rect.w,$rect.h)
+            $g = [Drawing.Graphics]::FromImage($bmp)
+            $dc = $g.GetHdc()
+            $ok = [FolderPane]::PrintWindow($pane,$dc,3)
+            $g.ReleaseHdc($dc)
+            if ($ok) { $bmp.Save((Join-Path $pwd 'windows-explorer.png'),[Drawing.Imaging.ImageFormat]::Png) }
+            $g.Dispose()
+            $bmp.Dispose()
+          }
+          $win.Quit()
+      - name: Capture the actual extracted directory in Chromium
+        if: always() && runner.os == 'Windows' && env.KIT_DIR != ''
+        run: |
+          python -m pip install playwright
+          python -m playwright install chromium
+          python scripts/folder-shot.py "$env:KIT_DIR" windows-directory.png
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Windows'
+        with:
+          name: windows-directory
+          path: windows-*.png
+          if-no-files-found: error

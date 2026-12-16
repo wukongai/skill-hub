@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import hashlib
 import json
 import os
@@ -30,24 +32,34 @@ def local_state_root(root: Path) -> Path:
     return root / LOCAL_STATE_DIR
 
 
+def _entries(path):
+    if os.name != "nt":
+        yield from path.rglob("*")
+        return
+    for parent, dirs, files in os.walk(path, followlinks=False):
+        for name in dirs + files:
+            yield Path(parent) / name
+        dirs[:] = [name for name in dirs if not fslinks.is_link(Path(parent) / name)]
+
+
 def fingerprint_path(path: Path) -> str:
     digest = hashlib.sha256()
     path = path.expanduser()
-    if not path.exists() and not path.is_symlink():
+    if not path.exists() and not fslinks.is_link(path):
         digest.update(b"missing"); digest.update(str(path).encode()); return digest.hexdigest()
-    if path.is_symlink():
-        digest.update(b"symlink"); digest.update(str(path.readlink()).encode()); return digest.hexdigest()
+    if fslinks.is_link(path):
+        digest.update(b"symlink"); digest.update(str(fslinks.target(path)).encode()); return digest.hexdigest()
     if path.is_file():
         digest.update(b"file"); digest.update(path.name.encode())
         try: digest.update(path.read_bytes())
         except OSError as exc: digest.update(f"unreadable:{exc}".encode())
         return digest.hexdigest()
     digest.update(b"directory")
-    for item in sorted(path.rglob("*"), key=lambda value: str(value.relative_to(path))):
+    for item in sorted(_entries(path), key=lambda value: str(value.relative_to(path))):
         relative = item.relative_to(path)
         if IGNORED_FINGERPRINT_PARTS.intersection(relative.parts): continue
         digest.update(str(relative).encode())
-        if item.is_symlink(): digest.update(b"symlink"); digest.update(str(item.readlink()).encode())
+        if fslinks.is_link(item): digest.update(b"symlink"); digest.update(str(fslinks.target(item)).encode())
         elif item.is_file():
             digest.update(b"file")
             try: digest.update(item.read_bytes())

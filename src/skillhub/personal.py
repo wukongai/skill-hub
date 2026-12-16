@@ -1,5 +1,7 @@
 """Private, workspace-local notes. Never put user content under a Skill or project."""
 
+
+from . import fslinks
 from contextlib import contextmanager
 from pathlib import Path
 import hashlib
@@ -17,7 +19,7 @@ def database(root):
     folder = Path.home().resolve() / ".local/share/skill-hub/personal"
     scope = hashlib.sha256(os.fsencode(root.resolve())).hexdigest()
     path = folder / (scope + ".sqlite3")
-    if path.resolve() != path or path.is_symlink():
+    if path.resolve() != path or fslinks.is_link(path):
         raise ValueError("个人数据目录不能是软链接。")
     return path
 

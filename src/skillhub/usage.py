@@ -1,6 +1,8 @@
 """Opt-in local evidence. Persist only anonymous IDs, timestamps and evidence kinds."""
 
 from __future__ import annotations
+
+from . import fslinks
 from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -38,6 +40,10 @@ def digest(key):
     return hashlib.sha256(str(key).encode()).hexdigest()
 
 
+def path_key(value):
+    return os.path.normcase(os.path.normpath(value))
+
+
 def normalized(value):
     return value.strip().casefold() if isinstance(value, str) else ""
 
@@ -54,11 +60,11 @@ class Evidence:
         self.remaining = LIMIT
         for item in items:
             key = item["id"]
-            self.paths[os.path.normpath(item["source"])].add(key)
+            self.paths[path_key(item["source"])].add(key)
             for entry in item["entries"]:
                 if agent not in (entry["agent"], *entry.get("shared", [])):
                     continue
-                self.paths[os.path.normpath(entry["path"])].add(key)
+                self.paths[path_key(entry["path"])].add(key)
                 for name in [
                     item["name"],
                     Path(item["source"]).name,
@@ -75,13 +81,13 @@ class Evidence:
         if isinstance(path, str) and path.startswith('"'):
             path = json.loads(path)
         if path:
-            if not isinstance(path, str) or not path.endswith("/SKILL.md"):
+            if not isinstance(path, str) or os.path.normcase(os.path.basename(path)) != os.path.normcase("SKILL.md"):
                 return
             if path.startswith("~/"):
                 path = str(self.home / path[2:])
             if not os.path.isabs(path):
                 return
-            ids = self.paths.get(os.path.normpath(os.path.dirname(path)), set())
+            ids = self.paths.get(path_key(os.path.dirname(path)), set())
         elif normalized(name):
             ids = self.names.get(normalized(name), set())
         else:
@@ -95,7 +101,7 @@ class Evidence:
         try:
             rel = file.relative_to(self.home)
             for q in [file, *list(file.parents)[: len(rel.parts) - 1]]:
-                if q.is_symlink():
+                if fslinks.is_link(q):
                     return False
             return file.is_file()
         except (ValueError, OSError, RuntimeError):
@@ -115,7 +121,7 @@ class Evidence:
                 for path in root.iterdir():
                     if (
                         not fnmatch.fnmatchcase(path.name, parts[0])
-                        or path.is_symlink()
+                        or fslinks.is_link(path)
                     ):
                         continue
                     if len(parts) > 1:
@@ -278,7 +284,7 @@ class Evidence:
                     # An injected skill has its own envelope. Ordinary prompts mentioning a name do not qualify.
                     text = part.get("text") or ""
                     m = re.match(
-                        r"^<skill>\s*<name>[^<>]+</name>\s*<path>([^<>\n]+/SKILL\.md)</path>",
+                        r"^<skill>\s*<name>[^<>]+</name>\s*<path>([^<>\n]+[\\/]SKILL\.md)</path>",
                         text,
                     )
                     if m and text.strip().endswith("</skill>"):
@@ -307,7 +313,7 @@ class Evidence:
 
     def codex_index(self):
         base = self.home / ".codex"
-        if not base.is_dir() or base.is_symlink():
+        if not base.is_dir() or fslinks.is_link(base):
             return False
         files = sorted(
             (f for f in base.glob("thread_history_*.sqlite") if self.safe(f)),

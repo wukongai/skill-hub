@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 from dataclasses import dataclass
 from tempfile import NamedTemporaryFile
 from pathlib import Path
@@ -165,7 +167,7 @@ def load_state(root: Path) -> dict[str, Any]:
 
 def save_state(root: Path, state: dict[str, Any]) -> None:
     target = state_path(root)
-    if target.is_symlink():
+    if fslinks.is_link(target):
         raise SystemExit("台账是符号链接，请先核对存储位置。")
     with NamedTemporaryFile("w", dir=root, prefix=".state-", encoding="utf-8", delete=False) as fh:
         temp = Path(fh.name)

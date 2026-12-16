@@ -1,5 +1,7 @@
 """Version evidence. Local reads by default; remote comparisons are opt-in."""
 
+
+from . import fslinks
 import hashlib
 import io
 import json
@@ -61,7 +63,7 @@ def local(source):
     try:
         for name in FILES:
             path = Path(source) / name
-            if path.is_symlink():
+            if fslinks.is_link(path):
                 return describe({})
             if not path.is_file():
                 continue
@@ -90,7 +92,7 @@ def recent(root, item):
         return records
     for p in files:
         try:
-            if p.is_symlink() or not p.is_file() or p.stat().st_size > 2048:
+            if fslinks.is_link(p) or not p.is_file() or p.stat().st_size > 2048:
                 continue
             record = json.loads(p.read_text())
             if not isinstance(record, dict) or not isinstance(record.get("time"), str):

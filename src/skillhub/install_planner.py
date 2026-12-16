@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import re
 from dataclasses import asdict
 from pathlib import Path
@@ -189,13 +191,13 @@ def recommend_install_scope(
 
 
 def _action_for(adapter: str, source: Path, destination: Path) -> InstallAction:
-    if destination == source and not destination.is_symlink():
+    if destination == source and not fslinks.is_link(destination):
         return InstallAction(adapter, str(source), str(destination), "keep",
                              "此处为原始目录，保留原件。", "source", "source")
-    if destination.is_symlink() and destination.exists() and destination.resolve() == source.resolve():
+    if fslinks.is_link(destination) and destination.exists() and destination.resolve() == source.resolve():
         state = f"symlink:{source}"
         return InstallAction(adapter, str(source), str(destination), "keep", "入口已正确指向 source。", state, state)
-    if destination.exists() or destination.is_symlink():
+    if destination.exists() or fslinks.is_link(destination):
         return InstallAction(
             adapter,
             str(source),
@@ -283,7 +285,7 @@ def create_install_plan(
         else:
             relative = load_adapter(root, adapter_name).entrypoint
         destination = project / relative / display_name
-        if scope!="global" and str(relative)==".agents/skills" and adapter_name in ("codex","antigravity"):
+        if scope!="global" and relative.as_posix()==".agents/skills" and adapter_name in ("codex","antigravity"):
             same=(source,destination)
             if same in shared_destinations and shared_destinations[same]!=adapter_name:
                 continue
@@ -406,8 +408,10 @@ def apply_install_plan(
                 unchanged.append({"path": str(destination), "source": str(source)})
                 continue
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.symlink_to(source, target_is_directory=True)
+            kind = fslinks.create(destination, source)
             created.append({"path": str(destination), "source": str(source)})
+            if kind == "junction":
+                created[-1]["link_type"] = kind
         if assignment:
             current = _ledger(root)
             if current["projects"].get(plan.project) != before:
@@ -418,9 +422,9 @@ def apply_install_plan(
     except BaseException:
         for item in reversed(created):
             path = Path(item["path"])
-            if (path.parent.resolve()==path.parent and path.is_symlink()
-                    and str(path.readlink()) == item["source"]):
-                path.unlink()
+            if (path.parent.resolve()==path.parent and fslinks.is_link(path)
+                    and fslinks.matches(path, item["source"], item.get("link_type", "symlink"))):
+                fslinks.remove(path, item["source"], item.get("link_type", "symlink"))
         if assignment:
             current=_ledger(root)
             if current["projects"].get(plan.project)==assignment["after"]:
@@ -436,7 +440,7 @@ def _commit_record(root, plan, assignment, created, unchanged):
     checks = []
     for item in created + unchanged:
         path = Path(item["path"])
-        ok = (path.parent.resolve() == path.parent and (path.is_symlink() or (item in unchanged and path == Path(item["source"])))
+        ok = (path.parent.resolve() == path.parent and (fslinks.is_link(path) or (item in unchanged and path == Path(item["source"])))
               and (path / "SKILL.md").is_file() and path.resolve() == Path(item["source"]).resolve())
         checks.append({"path": str(path), "ok": ok})
     status = "verified" if all(check["ok"] for check in checks) else "verification_failed"
@@ -472,10 +476,10 @@ def verify_change_record(root: Path, record_id: str) -> VerificationRecord:
     checks: list[dict[str, Any]] = []
     for item in record.created + record.unchanged:
         path = Path(item["path"])
-        ok = (path.parent.resolve() == path.parent and (path.is_symlink() or (item in record.unchanged and path == Path(item["source"])))
+        ok = (path.parent.resolve() == path.parent and (fslinks.is_link(path) or (item in record.unchanged and path == Path(item["source"])))
               and (path / "SKILL.md").is_file() and path.resolve() == Path(item["source"]).resolve())
         if item in record.created:
-            ok = ok and str(path.readlink()) == item["source"]
+            ok = ok and fslinks.matches(path, item["source"], item.get("link_type", "symlink"))
         checks.append({"path": str(path), "source": item["source"], "ok": ok})
     if record.created and not record.rolled_back_at:
         from .state import list_change_records
@@ -513,10 +517,10 @@ def undo_change_record(root: Path, record_id: str) -> ChangeRecord:
     try:
         for item in reversed(record.created):
             path = Path(item["path"])
-            if not (path.parent.resolve() == path.parent and path.is_symlink()
-                    and str(path.readlink()) == item["source"]):
+            if not (path.parent.resolve() == path.parent and fslinks.is_link(path)
+                    and fslinks.matches(path, item["source"], item.get("link_type", "symlink"))):
                 raise SystemExit(f"入口已变化，停止撤销：{path}")
-            path.unlink()
+            fslinks.remove(path, item["source"], item.get("link_type", "symlink"))
             removed.append(item)
         if record.assignment:
             state = _ledger(root)
@@ -534,8 +538,8 @@ def undo_change_record(root: Path, record_id: str) -> ChangeRecord:
     except BaseException:
         for item in removed:
             path = Path(item["path"])
-            if path.parent.resolve() == path.parent and not path.exists() and not path.is_symlink():
-                path.symlink_to(item["source"], target_is_directory=True)
+            if path.parent.resolve() == path.parent and not path.exists() and not fslinks.is_link(path):
+                fslinks.create(path, item["source"])
         if record.assignment:
             current = _ledger(root)
             if current["projects"].get(record.project)==record.assignment["before"]:

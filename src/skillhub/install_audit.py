@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -69,12 +71,12 @@ def audit_install(root: Path, project: Path, profile_name: str | None = None, ad
                     issues.append(InstallAuditIssue("INSTALL000", "FAIL", str(root / "profiles" / f"{profile_name}.yaml"), f"profile references unknown registry key: {key}", "修复 profile enable 或 registry.yaml。"))
                     continue
                 dest = project / adapter.entrypoint / registry[key].display_name
-                if not (dest.is_symlink() and dest.exists() and dest.resolve() == registry[key].source.expanduser().resolve()):
+                if not (fslinks.is_link(dest) and dest.exists() and dest.resolve() == registry[key].source.expanduser().resolve()):
                     issues.append(InstallAuditIssue("INSTALL001", "FAIL", str(dest), "profile-managed skill is missing or points to the wrong source", "运行 skillhub apply 或修正 registry/profile。"))
 
     descriptions: dict[str, list[Path]] = {}
     for item, target, _adapter in visible:
-        if item.is_symlink() and not item.exists():
+        if fslinks.is_link(item) and not item.exists():
             issues.append(InstallAuditIssue("INSTALL002", "FAIL", str(item), "broken skill symlink", "移除断链或恢复 source。")); continue
         if target is None:
             issues.append(InstallAuditIssue("INSTALL003", "WARN", str(item), "unreadable or non-symlink entry is outside profile tracking", "登记 source 或明确保留项目内 direct entry。")); continue

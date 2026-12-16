@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from . import fslinks
+
 import json
 import stat
 from collections import defaultdict
@@ -50,7 +52,7 @@ def _plugins(home, cancelled, failures):
     def folders(path):
         try:
             return sorted(
-                x for x in path.iterdir() if not x.is_symlink() and x.is_dir()
+                x for x in path.iterdir() if not fslinks.is_link(x) and x.is_dir()
             )
         except OSError as exc:
             failures.append(f"{path} · {_problem(exc)}")
@@ -64,7 +66,7 @@ def _plugins(home, cancelled, failures):
                 if cancelled():
                     raise InterruptedError
                 skills = version / "skills"
-                if skills.is_symlink() or not skills.is_dir():
+                if fslinks.is_link(skills) or not skills.is_dir():
                     failures.append(f"{key} · 未找到可读取的组件清单")
                     continue
                 for component in folders(skills):
@@ -305,7 +307,7 @@ def inspect_skills(
                         kind = "已登记" if obj["keys"] else "手工入口"
                         names[path.name.casefold()].add(source)
                 except FileNotFoundError:
-                    if path.is_symlink() and not path.exists():
+                    if fslinks.is_link(path) and not path.exists():
                         kind = "断链"
                 except (OSError, RuntimeError):
                     pass

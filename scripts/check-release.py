@@ -50,6 +50,7 @@ def main():
                 "skillhub/defaults/adapters/codex.yaml",
                 "skillhub/web/personal.js",
                 "skillhub/personal.py",
+                "skillhub/fslinks.py",
                 "skillhub/usage.py",
                 "skillhub/usage_receiver.py",
                 "skillhub/web/studio.js",

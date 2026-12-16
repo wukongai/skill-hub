@@ -46,7 +46,7 @@ def save(provider, name, session, action, at):
             os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         except FileExistsError:
             pass
-    if path.is_symlink() or not path.is_file() or path.stat().st_uid != os.getuid():
+    if path.is_symlink() or not path.is_file() or os.name == 'nt' or path.stat().st_uid != os.getuid():
         return
     with (
         closing(sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, timeout=1)) as db,

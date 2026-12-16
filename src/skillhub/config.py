@@ -124,7 +124,10 @@ def load_profile(root: Path, name: str) -> Profile:
 
 def load_adapter(root: Path, name: str) -> Adapter:
     """读取一个 adapter;不存在时报错并列出可用 adapter 名。"""
+    from .agents import PROJECT, PRACTICE
     path = root / "adapters" / f"{name}.yaml"
+    if not path.exists() and name in PROJECT and name not in PRACTICE:
+        return Adapter(name=name,entrypoint=Path(PROJECT[name]))
     if not path.exists():
         available = sorted(p.stem for p in (root / "adapters").glob("*.yaml"))
         raise SystemExit(

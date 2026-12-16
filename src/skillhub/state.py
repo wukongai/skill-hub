@@ -135,6 +135,7 @@ def save_install_plan(root: Path, plan: InstallPlan) -> Path: return _save(root,
 
 
 def load_install_plan(root: Path, plan_id: str) -> InstallPlan:
+    _validate_identifier(plan_id)
     data = _load_json(local_state_root(root) / "plans" / f"{plan_id}.json")
     data["actions"] = [InstallAction(**item) for item in data.get("actions", [])]
     return InstallPlan(**data)
@@ -144,6 +145,7 @@ def save_change_record(root: Path, record: ChangeRecord) -> Path: return _save(r
 
 
 def load_change_record(root: Path, record_id: str) -> ChangeRecord:
+    _validate_identifier(record_id)
     return ChangeRecord(**_load_json(local_state_root(root) / "records" / f"{record_id}.json"))
 
 

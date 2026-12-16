@@ -1,0 +1,15 @@
+{
+  "format": "skill-hub-camp-v1",
+  "items": [
+    {
+      "repo": "wukongai/skill-engineering",
+      "folder": "skills/skill-engineering",
+      "description": "学习如何编写、体检和改进 Skill，了解触发条件与安全边界。"
+    },
+    {
+      "repo": "wukongai/skill-hub",
+      "folder": "skills/skill-hub",
+      "description": "查找并拆解 Skill，学习如何体检、管理原件与多 Agent 安装。"
+    }
+  ]
+}

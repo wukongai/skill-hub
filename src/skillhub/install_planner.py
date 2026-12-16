@@ -189,6 +189,9 @@ def recommend_install_scope(
 
 
 def _action_for(adapter: str, source: Path, destination: Path) -> InstallAction:
+    if destination == source and not destination.is_symlink():
+        return InstallAction(adapter, str(source), str(destination), "keep",
+                             "此处为原始目录，保留原件。", "source", "source")
     if destination.is_symlink() and destination.exists() and destination.resolve() == source.resolve():
         state = f"symlink:{source}"
         return InstallAction(adapter, str(source), str(destination), "keep", "入口已正确指向 source。", state, state)
@@ -220,6 +223,8 @@ def create_install_plan(
     *,
     scope: str = "project",
     profile_name: str | None = None,
+    direct_key: str | None = None,
+    adapter_names: list[str] | None = None,
 ) -> InstallPlan:
     if scope not in {"project", "profile", "global"}:
         raise SystemExit("InstallPlan 首期只执行 project/profile/global;Plugin 需要独立 runtime 管理。")
@@ -244,6 +249,12 @@ def create_install_plan(
                 if key not in registry:
                     raise SystemExit(f"Profile {profile_name} 引用了未知 Skill:{key}")
                 pairs.append((adapter_name, registry[key].source.expanduser().resolve(), registry[key].display_name))
+    elif direct_key is not None:
+        skill = load_registry(root).get(direct_key)
+        if skill is None or not adapter_names or skill.source.resolve() != skill_path.resolve():
+            raise SystemExit("无效的单项分发来源。")
+        for agent in adapter_names:
+            pairs.append((agent, skill.source.resolve(), skill.display_name))
     else:
         source = skill_path.expanduser().resolve()
         name, _ = _skill_meta(source)
@@ -254,8 +265,12 @@ def create_install_plan(
             pairs.append((adapter_name, source, display))
 
     actions: list[InstallAction] = []
+    from . import agents as hosts
     known = set(_adapter_names(root))
+    if profile_name or direct_key:
+        known.update(hosts.supported("global" if scope=="global" else "project"))
     destinations = set()
+    shared_destinations = {}
     if not pairs:
         raise SystemExit("没有可同步的入口，请检查配置。")
     for adapter_name, source, display_name in pairs:
@@ -263,18 +278,28 @@ def create_install_plan(
             raise SystemExit(f"请检查 Adapter 和 Skill 来源：{adapter_name} / {source}")
         if not display_name or Path(display_name).name != display_name or display_name in (".", ".."):
             raise SystemExit("入口名称必须为单个目录名。")
-        adapter = load_adapter(root, adapter_name)
-        destination = project / adapter.entrypoint / display_name
-        if (adapter.entrypoint.is_absolute() or ".." in adapter.entrypoint.parts
-                or not adapter.entrypoint.parts or destination.parent.resolve() != destination.parent
+        if (direct_key or profile_name) and adapter_name in hosts.NAMES:
+            relative = hosts.install_dir(root, adapter_name, "global" if scope=="global" else "project")
+        else:
+            relative = load_adapter(root, adapter_name).entrypoint
+        destination = project / relative / display_name
+        if scope!="global" and str(relative)==".agents/skills" and adapter_name in ("codex","antigravity"):
+            same=(source,destination)
+            if same in shared_destinations and shared_destinations[same]!=adapter_name:
+                continue
+            shared_destinations[same]=adapter_name
+        if (relative.is_absolute() or ".." in relative.parts
+                or not relative.parts or destination.parent.resolve() != destination.parent
                 or destination in destinations):
             raise SystemExit(f"入口越界、重名或父目录为链接：{destination}")
         destinations.add(destination)
         actions.append(_action_for(adapter_name, source, destination))
 
     source_fingerprints = {str(Path(action.source)): fingerprint_path(Path(action.source)) for action in actions}
-    if profile_name:
-        config_paths = [root / "registry.yaml", root / "profiles" / f"{profile_name}.yaml"]
+    if profile_name or direct_key:
+        config_paths = [root / "registry.yaml"]
+        if profile_name:
+            config_paths.append(root / "profiles" / f"{profile_name}.yaml")
         config_paths.extend(root / "adapters" / f"{a.adapter}.yaml" for a in actions)
         for config in set(config_paths):
             source_fingerprints[str(config.resolve())] = fingerprint_path(config.resolve())
@@ -296,6 +321,8 @@ def create_install_plan(
         verification_commands=[f"skillhub doctor --project {project}"],
         requires_global_approval=scope == "global" or project == Path.home().resolve(),
     )
+    if direct_key:
+        plan.approval["direct_key"] = direct_key
     plan.plan_hash = payload_hash(asdict(plan), exclude={"plan_hash", "approval"})
     save_install_plan(root, plan)
     return plan
@@ -387,18 +414,29 @@ def apply_install_plan(
                 raise SystemExit("项目台账已变化，请重新预览。")
             current["projects"][plan.project] = after
             save_state(root, current)
+        return _commit_record(root, plan, assignment, created, unchanged)
     except BaseException:
         for item in reversed(created):
             path = Path(item["path"])
-            if path.is_symlink() and str(path.readlink()) == item["source"]:
+            if (path.parent.resolve()==path.parent and path.is_symlink()
+                    and str(path.readlink()) == item["source"]):
                 path.unlink()
+        if assignment:
+            current=_ledger(root)
+            if current["projects"].get(plan.project)==assignment["after"]:
+                if before is None:
+                    current["projects"].pop(plan.project)
+                else:
+                    current["projects"][plan.project]=before
+                save_state(root,current)
         raise
 
 
+def _commit_record(root, plan, assignment, created, unchanged):
     checks = []
     for item in created + unchanged:
         path = Path(item["path"])
-        ok = (path.parent.resolve() == path.parent and path.is_symlink()
+        ok = (path.parent.resolve() == path.parent and (path.is_symlink() or (item in unchanged and path == Path(item["source"])))
               and (path / "SKILL.md").is_file() and path.resolve() == Path(item["source"]).resolve())
         checks.append({"path": str(path), "ok": ok})
     status = "verified" if all(check["ok"] for check in checks) else "verification_failed"
@@ -415,7 +453,6 @@ def apply_install_plan(
         warnings=[],
         verification={"status": status, "checks": checks},
     )
-    save_change_record(root, record)
     verification = VerificationRecord(
         id=new_id("verify"),
         change_record_id=record.id,
@@ -435,11 +472,21 @@ def verify_change_record(root: Path, record_id: str) -> VerificationRecord:
     checks: list[dict[str, Any]] = []
     for item in record.created + record.unchanged:
         path = Path(item["path"])
-        ok = (path.parent.resolve() == path.parent and path.is_symlink()
+        ok = (path.parent.resolve() == path.parent and (path.is_symlink() or (item in record.unchanged and path == Path(item["source"])))
               and (path / "SKILL.md").is_file() and path.resolve() == Path(item["source"]).resolve())
         if item in record.created:
             ok = ok and str(path.readlink()) == item["source"]
         checks.append({"path": str(path), "source": item["source"], "ok": ok})
+    if record.created and not record.rolled_back_at:
+        from .state import list_change_records
+        paths = {item["path"] for item in record.created}
+        for other in list_change_records(root):
+            if other.id == record.id or other.rolled_back_at or not (other.created or other.assignment):
+                continue
+            for item in other.unchanged:
+                if item["path"] in paths:
+                    checks.append({"path": item["path"], "ok": False,
+                                   "reason": "另一次分发仍在使用该入口，请先核验 " + other.id})
     if record.assignment:
         checks.append({"path": str(root / "state.yaml"), "ok": _assignment_matches(root, record)})
     status = "verified" if checks and all(item["ok"] for item in checks) else "drifted"
@@ -481,15 +528,20 @@ def undo_change_record(root: Path, record_id: str) -> ChangeRecord:
             else:
                 state["projects"][record.project] = previous
             save_state(root, state)
+        record.status = "rolled_back"
+        record.rolled_back_at = now_iso()
+        save_change_record(root, record)
     except BaseException:
         for item in removed:
             path = Path(item["path"])
             if path.parent.resolve() == path.parent and not path.exists() and not path.is_symlink():
                 path.symlink_to(item["source"], target_is_directory=True)
+        if record.assignment:
+            current = _ledger(root)
+            if current["projects"].get(record.project)==record.assignment["before"]:
+                current["projects"][record.project]=record.assignment["after"]
+                save_state(root,current)
         raise
-    record.status = "rolled_back"
-    record.rolled_back_at = now_iso()
-    save_change_record(root, record)
     return record
 
 

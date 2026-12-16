@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Skill Hub · 本地 Skill 学习与管理工作台</title>
+    <link rel="stylesheet" href="/studio.css" />
+    <script defer src="/report.js"></script>
+    <script defer src="/handoff.js"></script>
+    <script defer src="/discover.js"></script>
+    <script defer src="/study.js"></script>
+    <script defer src="/alerts.js"></script>
+    <script defer src="/studio.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M2 21 18 30 34 21V26L18 35 2 26Z" fill="#549f8b" />
+          <path d="M2 14 18 23 34 14V19L18 28 2 19Z" fill="#91cea6" />
+          <path d="M2 10 18 1 34 10 18 19Z" fill="#d8f99c" /></svg
+        >Skill Hub
+      </div>
+      <nav aria-label="工作台">
+        <a href="#home" data-icon="home">概览</a>
+        <a href="#discover" data-icon="find" hidden>找 Skill</a>
+        <a href="#library" data-icon="library">我的技能</a>
+        <a href="#bundles" data-icon="box">套装管理</a>
+        <a href="#history" data-icon="clock">操作记录</a>
+      </nav>
+      <footer>
+        <span class="pulse"></span> 本地运行 <span id="build"></span>
+        <p id="location"></p>
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <span class="trail"
+          >工作台 <i>/</i> <strong id="title">概览</strong></span
+        >
+        <div class="actions">
+          <span id="mode" class="badge"></span
+          ><button id="reload" data-icon="refresh">刷新</button>
+        </div>
+      </header>
+      <div class="frame">
+        <section id="hero" hidden>
+          <svg class="art" viewBox="0 0 372 200" aria-hidden="true">
+            <defs>
+              <pattern id="hubGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="#d2f2da" opacity=".28" />
+              </pattern>
+              <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+                <stop stop-color="#fcfff0"/><stop offset="1" stop-color="#bee4c8"/>
+              </linearGradient>
+            </defs>
+            <rect x="16" y="8" width="341" height="186" fill="url(#hubGrid)" />
+            <g fill="none" stroke="#8bd6b5" stroke-width="1.4" stroke-linecap="round">
+              <path stroke-dasharray="4 5" d="M42 104h52q11 0 11-11V58q0-8 8-8h43m72 6h65q12 0 12 12v59m-87 31h65"/>
+              <circle cx="42" cy="104" r="4" fill="#d3fc99"/>
+              <circle cx="305" cy="81" r="4" fill="#d3fc99"/>
+              <path stroke="#daffa8" d="M73 36v13m-7-6h14m254 65v12m-6-6h12M109 160v10m-5-5h10"/>
+            </g>
+            <g transform="translate(126 23) rotate(9 58 75)">
+              <rect x="18" y="7" width="120" height="148" rx="14" fill="#1d5449" stroke="#6ea995"/>
+              <rect x="9" y="4" width="120" height="148" rx="14" fill="#55a58a" stroke="#a7dcc7"/>
+              <rect width="120" height="148" rx="14" fill="url(#paper)" />
+              <path fill="#387762" d="M16 20l14-7 14 7-14 7zM16 24l14 7 14-7v5l-14 7-14-7z"/>
+              <text x="53" y="29" fill="#205446" font-size="11" font-family="monospace" font-weight="700">SKILL.md</text>
+              <g fill="none" stroke-width="5" stroke-linecap="round">
+                <path stroke="#458771" d="M20 51h53m-53 29h34m-34 31h46"/>
+                <path stroke="#93c6ad" d="M20 63h79m-79 29h77m-77 31h55"/>
+              </g>
+            </g>
+            <g transform="rotate(-9 112 110)">
+              <circle cx="112" cy="106" r="33" stroke="#b8ecd0" stroke-width="7" fill="#266852"/>
+              <path d="M88 130l-25 25" stroke="#cffa96" stroke-width="10" stroke-linecap="round"/>
+              <path fill="none" d="M98 99l-8 7 8 7m28-14 8 7-8 7m-11-19-7 24" stroke="#d6fda7" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+            </g>
+            <path d="M264 110l31 11v19c0 21-16 33-31 39-15-6-31-18-31-39v-19z" fill="#cafa95" stroke="#245a46" stroke-width="3"/>
+            <path d="M251 142l9 9 17-19" stroke="#155648" stroke-linecap="round" stroke-width="5" fill="none"/>
+          </svg>
+          <div>
+            <small id="heroNote"></small>
+            <h1 id="heroTitle"></h1>
+            <p id="heroDesc"></p>
+            <div id="heroActions" class="actions"></div>
+          </div>
+        </section>
+        <div id="notice" role="status" hidden></div>
+        <div id="page" aria-live="polite">正在读取本机工作台…</div>
+      </div>
+    </main>
+    <dialog id="modal" aria-labelledby="modalTitle">
+      <div class="heading">
+        <h2 id="modalTitle"></h2>
+        <button id="close" aria-label="关闭" data-icon="close"></button>
+      </div>
+      <div id="content"></div>
+      <div id="error" role="alert" hidden></div>
+    </dialog>
+  </body>
+</html>

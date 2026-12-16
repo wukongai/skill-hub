@@ -54,6 +54,7 @@ def handler_for(root, project=None, *, home=None):
             pages = {
                 "/": ("inspect.html", "text/html"),
                 "/inspect.js": ("inspect.js", "text/javascript"),
+                "/report.js": ("report.js", "text/javascript"),
                 "/inspect.css": ("inspect.css", "text/css"),
             }
             if self.path in pages:

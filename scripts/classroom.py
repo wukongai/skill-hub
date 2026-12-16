@@ -14,12 +14,14 @@ def build():
     web = ROOT / "src/skillhub/web"
     page = (web / "inspect.html").read_text(encoding="utf-8")
     style = (web / "inspect.css").read_text(encoding="utf-8")
-    script = (web / "inspect.js").read_text(encoding="utf-8")
+    script = "\n".join(
+        (web / name).read_text(encoding="utf-8") for name in ("report.js", "inspect.js")
+    )
     data = demo_report()
     data["id"] = "classroom-v1"
     payload = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
     head = """<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">"""
-    marker = '<link rel="stylesheet" href="/inspect.css"><script defer src="/inspect.js"></script>'
+    marker = '<link rel="stylesheet" href="/inspect.css"><script defer src="/report.js"></script><script defer src="/inspect.js"></script>'
     if marker not in page or "</script" in script.lower():
         raise ValueError("Check classroom template")
     page = page.replace(marker, head + "<style>" + style + "</style>")

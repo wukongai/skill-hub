@@ -83,9 +83,10 @@ def scan_links(root: Path, project: Path) -> list[LinkIssue]:
     registry = load_registry(root)
     known_sources = {skill.source.resolve() for skill in registry.values()}
     issues: list[LinkIssue] = []
-    for adapter_path in sorted((root / "adapters").glob("*.yaml")):
-        adapter = load_adapter(root, adapter_path.stem)
-        entrypoint = project / adapter.entrypoint
+    from .agents import scan_dirs
+    dirs = {load_adapter(root, path.stem).entrypoint for path in (root / "adapters").glob("*.yaml")}
+    dirs.update(Path(path) for _, path in scan_dirs(root, "project", False))
+    for entrypoint in sorted(project / rel for rel in dirs):
         if not entrypoint.is_dir():
             continue
         for item in sorted(entrypoint.iterdir()):
@@ -187,6 +188,8 @@ def apply_profile(
 ) -> int:
     """对 profile 中每个 (adapter × skill) 创建 symlink。幂等:重复执行零动作。"""
     tasks = collect_tasks(root, profile, project)
+    if not tasks:
+        raise SystemExit("套装没有可分发的成员，请先选择 Skill 和 Agent。")
     precheck_tasks(tasks)
     changed = 0
     for task in tasks:
@@ -256,6 +259,43 @@ def diff_profile(root: Path, profile: Profile, project: Path) -> int:
 # ---------------------------------------------------------------------------
 
 
+def project_summary(root: Path, project: Path, profiles: list[str]):
+    """Compare each adapter with the union of its own active profiles."""
+    by_adapter: dict[str, set[str]] = {}
+    enabled: dict[str, None] = {}
+    for name in profiles:
+        try:
+            profile = load_profile(root, name)
+        except SystemExit:
+            continue  # Historical assignments can outlive their profile.
+        enabled.update(dict.fromkeys(profile.enable))
+        for agent in profile.adapters:
+            by_adapter.setdefault(agent, set()).update(profile.enable)
+    from .state import list_change_records
+    direct = [
+        r for r in list_change_records(root)
+        if r.scope in ("project", "global") and r.project == str(project)
+        and not r.rolled_back_at and r.created
+    ]
+    if direct:
+        sources = {str(s.source.resolve()): k for k, s in load_registry(root).items()}
+        from .agents import scan_dirs
+        dirs = {project / path: name for name, path in scan_dirs(root,"project",False)}
+        for record in direct:
+            for item in record.created:
+                agent = dirs.get(Path(item["path"]).parent)
+                key = sources.get(item["source"])
+                if agent and key:
+                    enabled[key] = None
+                    by_adapter.setdefault(agent, set()).add(key)
+    missing, extra = set(), set()
+    for agent, keys in by_adapter.items():
+        needed, surplus = scan_drift(root, Profile("union", sorted(keys), [agent]), project)
+        missing.update(needed)
+        extra.update(surplus)
+    return len(missing), len(extra), list(enabled)
+
+
 def _project_row(root: Path, project_str: str, entry: dict) -> tuple[list[str], bool]:
     """算出某项目在 status 矩阵里的一行 + 它是否"有问题"(broken 或 missing)。"""
     project = Path(project_str)
@@ -263,15 +303,7 @@ def _project_row(root: Path, project_str: str, entry: dict) -> tuple[list[str], 
     issues = scan_links(root, project)
     broken = sum(1 for i in issues if i.level == "broken")
     foreign = sum(1 for i in issues if i.level == "foreign")
-    total_missing = total_extra = 0
-    for pname in profiles:
-        try:
-            prof = load_profile(root, pname)
-        except SystemExit:
-            continue  # profile 被删了,跳过(台账可能滞后)
-        missing, extra = scan_drift(root, prof, project)
-        total_missing += len(missing)
-        total_extra += len(extra)
+    total_missing, total_extra, _ = project_summary(root, project, profiles)
     health = (
         "ok" if broken == 0 and foreign == 0 else f"{broken} broken, {foreign} foreign"
     )
@@ -404,7 +436,7 @@ def inventory_report(root: Path, project: Path | None = None) -> dict:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="skillhub",
-        description="registry/profile 驱动的 AI agent skill 分发管理(symlink,不复制内容)",
+        description="Skill Hub 本地学习与管理工作台。查找、阅读和体检 Skill，按需安装到 Agent 目录。",
     )
     parser.add_argument("--root", type=Path, default=None, help="配置目录，优先于 SKILLHUB_HOME")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -463,7 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     serve_p = sub.add_parser(
-        "serve", help="启动本地 Web 工作台(可视化看板 + 点按 apply)"
+        "serve", help="启动本机工作台，导入、分发、核验与撤销"
     )
     serve_p.add_argument(
         "--host", default="127.0.0.1", help="监听地址(默认仅本机 127.0.0.1)"
@@ -474,6 +506,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=int(os.environ.get("SKILLHUB_SERVE_PORT", "4173")),
         help="端口(默认 4173,可用环境变量 SKILLHUB_SERVE_PORT 覆盖)",
     )
+    serve_p.add_argument("--project", type=Path, help="建议关联的本机项目，须在页面确认")
+    serve_p.add_argument("--practice", action="store_true", help="使用独立练习环境和示例来源")
     serve_p.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
 
     recommend_p = sub.add_parser(
@@ -602,7 +636,21 @@ def main(argv: list[str] | None = None) -> int:
         # 延迟导入:serve.py 顶层会 import 本模块,放到函数内避免循环导入
         from .serve import serve
 
-        serve(root, host=args.host, port=args.port, open_browser=not args.no_browser)
+        from .studio import practice_paths
+
+        if args.host not in ("127.0.0.1","localhost"):
+            parser.error("管理工作台只允许监听本机。")
+        if args.practice and (args.project or args.root):
+            parser.error("练习模式有独立目录，请不要指定 --root 或 --project。")
+        project = (args.project or Path.cwd()).expanduser().resolve()
+        try:
+            if args.practice:
+                root, project = practice_paths()
+            initialize(root)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"请检查本机配置目录：{exc}") from exc
+        serve(root, host="127.0.0.1", port=args.port, open_browser=not args.no_browser,
+              practice=args.practice, project=project)
         return 0
     if args.cmd == "recommend-install":
         from .install_planner import format_recommendation, recommend_install_scope

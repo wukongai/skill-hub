@@ -2,7 +2,11 @@
 
 [返回首页](../README.md) · [回到离线练习](classroom.md)
 
+**第一次分发**　推荐从[第 12 关图形化练习](distribution.md)开始。以下章节供需要命令行的用户参考。
+
 ## 从空环境开始
+
+想直接使用工作台，请[下载完整安装包](distribution.md#下载与第一次启动)。启动文件会准备依赖和空配置。以下是开发者和手动管理用户的可选流程。
 
 在已激活的独立 Python 3.10+ 环境中，进入解压的源码目录执行 `python -m pip install .`，或使用首页的 uv 安装命令。运行 `skillhub open --project .`，选择要扫描的范围。要在终端查看演示数据可用 `skillhub inspect --demo --json`。去掉 `--demo` 会读取本机，输出含原始路径。
 
@@ -38,5 +42,5 @@ enable: [notes]
 - `skillhub install --plan PLAN_ID --apply` 只补齐计划中的缺项。真实来源更新会通过链接体现。
 - `skillhub verify --record RECORD_ID` 核对实际入口并记录验证结果。
 - `skillhub undo --record RECORD_ID --apply` 只撤销本次创建且仍匹配的入口，发现漂移时停止。新 Profile 记录同步恢复原分配。
-- `skillhub serve` 为旧版管理台，包含写操作，限本人本机使用。课堂使用 `open`，不要向外网暴露服务。
+- `skillhub serve` 打开本机管理台。初次使用建议加上 `--practice` 独立练习。日常查看安装和报告请用技能库里的“安装检查”。只想检查指定范围且无需任何安装功能时用 `skillhub open --project .`。
 - 使用 uv 安装的 CLI，可用 `uv tool uninstall agent-skill-hub` 卸载。使用独立虚拟环境安装的 CLI，可在该环境运行 `python -m pip uninstall agent-skill-hub`。卸载不清理私人配置和已创建链接。Agent 指引通过安装时使用的 skills 工具管理。

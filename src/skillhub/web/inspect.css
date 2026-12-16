@@ -54,9 +54,11 @@ summary{cursor:pointer;font-weight:550}
 .heading,.heading span:nth-child(n){font:500 13px/1.5 inherit;color:var(--muted);background:#f7f9f7;padding-block:9px}
 .heading span:nth-child(n){padding:0;font-family:inherit;font-size:13px}
 .empty{text-align:center;padding:58px 20px;color:var(--muted)}
-dialog{width:min(600px,94vw);max-height:89vh;padding:24px;border:0;border-radius:18px;color:inherit;box-shadow:0 20px 72px #10271e24}
+dialog{width:min(600px,94vw);max-height:89vh;max-height:89dvh;padding:0 24px 24px;overscroll-behavior:contain;scroll-padding-top:86px;border:0;border-radius:18px;color:inherit;box-shadow:0 20px 72px #10271e24}
 dialog::backdrop{background:#112e2759}
-#dialogTitle{max-width:85%;overflow-wrap:anywhere}#close{border:0}
+dialog>.row{position:sticky;top:0;z-index:2;flex-wrap:nowrap;padding:clamp(8px,2dvh,16px) 0 clamp(6px,1.25dvh,10px);background:white;border-bottom:1px solid var(--line)}
+#dialogTitle{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+#close{flex:none;width:40px;min-height:40px;padding:5px;border:0}
 #body>p,#body>button,#body>div,pre{margin-top:12px}
 #body label{display:flex;gap:8px;padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
 input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;flex-shrink:0}

@@ -59,9 +59,11 @@ summary{cursor:pointer;font-weight:550}
 .heading,.heading span:nth-child(n){font:500 13px/1.5 inherit;color:var(--muted);background:#f7f9f7;padding-block:9px}
 .heading span:nth-child(n){padding:0;font-family:inherit;font-size:13px}
 .empty{text-align:center;padding:58px 20px;color:var(--muted)}
-dialog{width:min(600px,94vw);max-height:89vh;padding:24px;border:0;border-radius:18px;color:inherit;box-shadow:0 20px 72px #10271e24}
+dialog{width:min(600px,94vw);max-height:89vh;max-height:89dvh;padding:0 24px 24px;overscroll-behavior:contain;scroll-padding-top:86px;border:0;border-radius:18px;color:inherit;box-shadow:0 20px 72px #10271e24}
 dialog::backdrop{background:#112e2759}
-#dialogTitle{max-width:85%;overflow-wrap:anywhere}#close{border:0}
+dialog>.row{position:sticky;top:0;z-index:2;flex-wrap:nowrap;padding:clamp(8px,2dvh,16px) 0 clamp(6px,1.25dvh,10px);background:white;border-bottom:1px solid var(--line)}
+#dialogTitle{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+#close{flex:none;width:40px;min-height:40px;padding:5px;border:0}
 #body>p,#body>button,#body>div,pre{margin-top:12px}
 #body label{display:flex;gap:8px;padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
 input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;flex-shrink:0}
@@ -78,12 +80,12 @@ progress{accent-color:var(--green);width:100%;margin-top:18px}
 <body>
 <header><div class="wrap bar">
 <div class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12594b"/><path d="m7 13 11-6 11 6-11 6Z" fill="#c6f698"/><path d="m7 18 11 6 11-6M7 23l11 6 11-6" fill="none" stroke="#fff" stroke-width="2"/></svg>Skill Hub</div>
-<span class="crumb">资产盘点</span><span id="mode">只读工作台</span>
+<span class="crumb">资产盘点</span><span id="mode">只检查，不安装</span>
 <button id="history">历史报告</button></div></header>
 <main class="wrap">
 <div class="hero" id="welcome">
 <div><div class="eyebrow">SKILL INVENTORY &nbsp; / &nbsp; 01</div>
-<h1>看清你的 Skill 分布</h1><p>从安装入口追溯来源，找出重复、失效与分配偏差。</p>
+<h1>检查 Skill 安装</h1><p>检查原文件、软链接和安装冲突，按需导出报告。这里不会安装或撤销 Skill。</p>
 <button class="light" id="start">选择范围并检测　→</button><button class="outline" id="demo">查看演示</button></div>
 <svg class="art" viewBox="0 0 360 230" aria-hidden="true">
 <defs><pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#a3cfbd" opacity=".4"/></pattern><g id="plate"><path d="M65 110 180 48 295 110 180 172Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g></defs>
@@ -96,7 +98,7 @@ progress{accent-color:var(--green);width:100%;margin-top:18px}
 </div>
 <section id="intro"><h2>一次检测，三种视角</h2><div class="steps">
 <article><b>01</b><h3>独立资产</h3><p>多个入口指向同一目录时，只计为一项资产。</p></article>
-<article><b>02</b><h3>安装关系</h3><p>区分全局与项目入口，核对每个 Agent 的分配记录。</p></article>
+<article><b>02</b><h3>安装关系</h3><p>核对全局安装、项目安装和各 Agent 的路径。</p></article>
 <article><b>03</b><h3>异常与证据</h3><p>查看冲突和断链，保存快照或导出脱敏报告。</p></article>
 </div><p class="muted">检测只读取本机文件和配置，不执行 Skill。演示使用固定样例。</p></section>
 <div id="notice" role="status"></div>
@@ -120,10 +122,89 @@ progress{accent-color:var(--green);width:100%;margin-top:18px}
 <dialog id="dialog" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭">✕</button></div><div id="body"></div></dialog>
 <script>window.SKILLHUB_LESSON={"schema": 1, "id": "classroom-v1", "mode": "demo", "time": "2026-10-17T08:00:00+00:00", "status": "complete", "assets": [{"name": "文稿校对", "source": "/demo/library/0/文稿校对", "keys": ["demo-0"], "verified": "未验证"}, {"name": "Writing Helper", "source": "/demo/library/1/Writing Helper", "keys": [], "verified": "未验证"}, {"name": "数据分析", "source": "/demo/library/2/数据分析", "keys": ["demo-2"], "verified": "未验证"}, {"name": "文稿校对", "source": "/demo/library/3/文稿校对", "keys": [], "verified": "未验证"}, {"name": "排版助手", "source": "/demo/library/4/排版助手", "keys": ["demo-4"], "verified": "未验证"}, {"name": "周报整理", "source": "/demo/library/5/周报整理", "keys": ["demo-5"], "verified": "未验证"}], "entries": [{"name": "文稿校对", "path": "/demo/global/文稿校对", "scope": "global", "agent": "codex", "source": "/demo/library/0/文稿校对", "kind": "已登记", "profiles": ["writing"]}, {"name": "Writing Helper", "path": "/demo/global/Writing Helper", "scope": "global", "agent": "codex", "source": "/demo/library/1/Writing Helper", "kind": "手工入口", "profiles": []}, {"name": "Writing Helper", "path": "/demo/project/Writing Helper", "scope": "project", "agent": "claude-code", "source": "/demo/library/1/Writing Helper", "kind": "手工入口", "profiles": []}, {"name": "数据分析", "path": "/demo/global/数据分析", "scope": "global", "agent": "codex", "source": "/demo/library/2/数据分析", "kind": "已登记", "profiles": ["writing"]}, {"name": "数据分析", "path": "/demo/project/数据分析", "scope": "project", "agent": "claude-code", "source": "/demo/library/2/数据分析", "kind": "已登记", "profiles": ["writing"]}, {"name": "文稿校对", "path": "/demo/project/文稿校对", "scope": "project", "agent": "claude-code", "source": "/demo/library/3/文稿校对", "kind": "手工入口", "profiles": []}, {"name": "排版助手", "path": "/demo/global/排版助手", "scope": "global", "agent": "codex", "source": "/demo/library/4/排版助手", "kind": "已登记", "profiles": ["writing"]}, {"name": "周报整理", "path": "/demo/project/周报整理", "scope": "project", "agent": "claude-code", "source": "/demo/library/5/周报整理", "kind": "已登记", "profiles": ["writing"]}, {"name": "Research Notes", "path": "/demo/project/Research Notes", "scope": "project", "agent": "claude-code", "source": null, "kind": "断链", "profiles": []}], "issues": [{"kind": "同名异源", "name": "文稿校对", "path": "/demo/global/文稿校对", "detail": "两个入口名称相同，来源不同。请核对项目和全局版本。", "source": "/demo/library/0/文稿校对"}, {"kind": "同名异源", "name": "文稿校对", "path": "/demo/project/文稿校对", "detail": "两个入口名称相同，来源不同。请核对项目和全局版本。", "source": "/demo/library/3/文稿校对"}, {"kind": "断链", "name": "Research Notes", "path": "/demo/project/Research Notes", "detail": "入口还在，但目标目录已不存在。先查来源与移动记录，不能据此删除其他同名入口。", "source": null}], "plugins": [{"plugin": "studio@demo", "version": "1.0", "name": "资料索引", "path": "/demo/plugins/index", "enabled": "未知"}, {"plugin": "studio@demo", "version": "1.0", "name": "图表助手", "path": "/demo/plugins/chart", "enabled": "配置启用"}], "ranges": [{"scope": "global", "agent": "codex", "path": "/demo/global", "error": "", "count": 4}, {"scope": "project", "agent": "claude-code", "path": "/demo/project", "error": "", "count": 5}], "limitations": ["独立资产按可解析的 SKILL.md 所在目录去重。登记记录与入口分别计数。", "仅使用文件、配置与可选的已有宿主记录，不主动执行 Skill。", "固定教学样例，未读取本机。"]};</script>
 <script>"use strict";
-const $ = id => document.getElementById(id);
-const kinds = {assets:"独立资产",entries:"安装入口",issues:"待核对问题",plugins:"插件组件"};
-const scopes = {global:"全局",project:"项目"};
 const storeKey = "skillhub.inspector.history.v1";
+function historyData(key = storeKey) {
+  const saved = JSON.parse(localStorage.getItem(key) || "[]");
+  if (!Array.isArray(saved)) throw new Error();
+  return saved;
+}
+function saveReport(report, key = storeKey) {
+  const items = historyData(key);
+  if (!items.some((x) => x.id === report.id))
+    localStorage.setItem(key, JSON.stringify([report, ...items]));
+}
+// Use a whitelist. Never interpolate raw paths, project names, or diagnostic messages.
+function redacted(r) {
+  const aliases = new Map();
+  function alias(kind, value) {
+    if (value == null) return null;
+    if (!aliases.has(kind)) aliases.set(kind, new Map());
+    const map = aliases.get(kind);
+    if (!map.has(value)) map.set(value, kind + "-" + (map.size + 1));
+    return map.get(value);
+  }
+  return {
+    schema: 1,
+    id: r.id,
+    time: r.time,
+    mode: r.mode,
+    status: r.status,
+    scenario: r.scenario,
+    ranges: r.ranges.map((x) => ({
+      scope: x.scope,
+      agent: alias("agent", x.agent),
+      root: alias("path", x.path),
+      count: x.count,
+      failed: !!x.error,
+    })),
+    assets: r.assets.map((x) => ({
+      name: alias("name", x.name),
+      source: alias("source", x.source),
+      registered: !!x.keys.length,
+    })),
+    entries: r.entries.map((x) => ({
+      name: alias("name", x.name),
+      scope: x.scope,
+      agent: alias("agent", x.agent),
+      path: alias("path", x.path),
+      source: alias("source", x.source),
+      kind: x.kind,
+      evidence: x.evidence?.label || "未验证",
+      profiles: x.profiles.map((p) => alias("profile", p)),
+    })),
+    issues: r.issues.map((x) => ({
+      kind: x.kind,
+      name: alias("name", x.name),
+      path: alias("path", x.path),
+      source: alias("source", x.source),
+    })),
+    plugins: r.plugins.map((x) => ({
+      plugin: alias("plugin", x.plugin),
+      component: alias("name", x.name),
+      path: alias("path", x.path),
+      version: alias("version", x.version),
+      enabled: x.enabled,
+    })),
+    counts: Object.fromEntries(
+      ["assets", "entries", "issues", "plugins"].map((k) => [k, r[k].length]),
+    ),
+    limitations: [
+      "按真实目录去重，插件另计。",
+      "记录来自文件、配置和已有观察。本次检查不执行 Skill。",
+      r.status === "partial"
+        ? "部分读取失败，结果不完整。"
+        : "已读取所选目录。",
+      r.plugins.length
+        ? "仅展示已观察的插件组件。"
+        : "无插件观察，不能判断是否安装。",
+    ],
+  };
+}
+
+"use strict";
+const $ = id => document.getElementById(id);
+const kinds = {assets:"独立资产",entries:"安装路径",issues:"待核对问题",plugins:"插件组件"};
+const scopes = {global:"全局",project:"项目"};
 let report, tab = "assets", saved = false, active = null;
 const dialog = $("dialog"), body = $("body");
 function el(tag,text,cls) {
@@ -178,7 +259,7 @@ async function choose() {
       });
     };
     const roots=checks("目录",Object.fromEntries(Object.entries(opts.roots).map(([k,v])=>[k,scopes[k]+" · "+v])));
-    if(!opts.roots.project) body.append(el("p","需要项目入口时，启动命令加 --project 项目路径。"));
+    if(!opts.roots.project) body.append(el("p","需要查看项目安装时，启动命令加 --project 项目路径。"));
     const agents=checks("Agent",Object.fromEntries(opts.adapters.map(x=>[x,x])));
     const [plugins]=checks("可选观察",{plugins:"Claude Code 全局插件缓存与配置"});
     plugins.checked=false;
@@ -267,7 +348,7 @@ function detail(item,key) {
     body.append(el("h3",i.kind),el("p",i.path),el("p",i.detail));
   if(asset && key!=="assets") body.append(button("查看关联资产",()=>detail(asset,"assets"),"primary"));
 }
-const headings={assets:["资产","真实来源","安装入口","登记状态"],entries:["入口","位置","Agent","范围"],issues:["对象","位置","证据","需要核对"],plugins:["组件","插件","版本","启用观察"]};
+const headings={assets:["资产","真实来源","安装路径","登记状态"],entries:["入口","位置","Agent","范围"],issues:["对象","位置","证据","需要核对"],plugins:["组件","插件","版本","启用观察"]};
 function render(){
   const agent=$("agent").value,scope=$("scope").value,q=$("search").value.trim().toLowerCase();
   $("cards").replaceChildren();
@@ -302,18 +383,12 @@ function clearFilters() {
 }
 $("clear").onclick=clearFilters;
 $("search").oninput=$("agent").onchange=$("scope").onchange=render;
-function historyData(){
-  const saved=JSON.parse(localStorage.getItem(storeKey)||"[]");
-  if(!Array.isArray(saved)) throw new Error();
-  return saved;
-}
 $("save").onclick=()=>{
   popup("保存到此浏览器");
   body.append(el("p","本机历史包含原始路径和名称，仅在此浏览器的同一服务地址可见。分享时请使用脱敏导出。"),
     button("确认保存",()=>{
       try {
-        const items=historyData();
-        if(!items.some(x=>x.id===report.id)) localStorage.setItem(storeKey,JSON.stringify([report,...items]));
+        saveReport(report);
         dialog.close(); $("save").disabled=true; $("save").textContent="已保存"; notice("已保存本地快照。");
       } catch {
         popup("未保存"); body.append(el("p","浏览器存储不可用或空间不足。当前结果仍在，可关闭后重试。"));
@@ -328,27 +403,6 @@ $("history").onclick=()=>{
     for(const item of items) body.append(button((item.mode==="demo"?"演示":"本机")+" · "+date(item.time)+" · "+item.assets.length+" 项资产",()=>show(item,true)));
   } catch {body.append(el("p","无法读取本地历史。"));}
 };
-// Use a whitelist. Never interpolate raw paths, project names, or diagnostic messages.
-function redacted(r){
-  const aliases=new Map();
-  function alias(kind,value){
-    if(value==null) return null;
-    if(!aliases.has(kind)) aliases.set(kind,new Map());
-    const map=aliases.get(kind);
-    if(!map.has(value)) map.set(value,kind+"-"+(map.size+1));
-    return map.get(value);
-  }
-  return {
-    schema:1,id:r.id,time:r.time,mode:r.mode,status:r.status,scenario:r.scenario,
-    ranges:r.ranges.map(x=>({scope:x.scope,agent:alias("agent",x.agent),root:alias("path",x.path),count:x.count,failed:!!x.error})),
-    assets:r.assets.map(x=>({name:alias("name",x.name),source:alias("source",x.source),registered:!!x.keys.length})),
-    entries:r.entries.map(x=>({name:alias("name",x.name),scope:x.scope,agent:alias("agent",x.agent),path:alias("path",x.path),source:alias("source",x.source),kind:x.kind,evidence:x.evidence?.label||"未验证",profiles:x.profiles.map(p=>alias("profile",p))})),
-    issues:r.issues.map(x=>({kind:x.kind,name:alias("name",x.name),path:alias("path",x.path),source:alias("source",x.source)})),
-    plugins:r.plugins.map(x=>({plugin:alias("plugin",x.plugin),component:alias("name",x.name),path:alias("path",x.path),version:alias("version",x.version),enabled:x.enabled})),
-    counts:Object.fromEntries(Object.keys(kinds).map(k=>[k,r[k].length])),
-    limitations:["按真实目录去重，插件另计。","仅文件和配置观察，宿主未验证。",r.status==="partial"?"部分读取失败，结果不完整。":"已读取所选入口。",r.plugins.length?"仅展示已观察的插件组件。":"无插件观察，不能判断是否安装。"]
-  };
-}
 $("preview").onclick=()=>{
   popup("脱敏预览 · "+$("mode").textContent);
   const text=JSON.stringify(redacted(report),null,2);
@@ -387,7 +441,7 @@ $("scenario").onchange=changeScenario;
 $("exercise").onclick=()=>{
   popup("课堂练习 · 读懂安装证据");
   for(const [label,desc] of [
-    ["01　区分数量","独立资产、安装入口和插件组件分别有多少？为什么三个数字不能相加？"],
+    ["01　区分数量","独立资产、安装路径和插件组件分别有多少？为什么三个数字不能相加？"],
     ["02　追溯安装","搜索 Writing Helper，记录两个入口的 Agent 与来源。再检查同名的文稿校对，解释差异。"],
     ["03　核对异常","打开待核对问题，判断 Research Notes 发生了什么。切换部分失败和证据过期，分别指出不能证明的结论。"],
     ["04　提交练习","切回完整样例，点击脱敏导出。提交带 demo 标记的 JSON、一张关系截图，以及一条有依据的结论和一条仍待核实的判断。"]]){
@@ -401,5 +455,8 @@ if(offline) {
   $("history").hidden=$("save").hidden=$("again").hidden=true;
   lessonBase=window.SKILLHUB_LESSON;
   changeScenario();
-} else if(location.hash==="#demo") demo();
+} else {
+  $("intro").append(el("p","这里只检查已有安装。要管理或安装 Skill，请运行 skillhub serve 进入技能库。","muted"));
+  if(location.hash==="#demo") demo();
+}
 </script></body></html>

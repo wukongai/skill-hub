@@ -27,7 +27,7 @@ from .config import (
 )
 
 # 复用 CLI 的纯计算扫描层与 apply 实现(不重复实现 symlink 逻辑)
-from .cli import apply_profile, now_stamp, scan_drift, scan_links
+from .cli import apply_profile, now_stamp, project_summary, scan_links
 from .install_planner import (
     apply_install_plan,
     create_install_plan,
@@ -45,13 +45,13 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 # ---------------------------------------------------------------------------
 
 
-def build_state(root: Path) -> dict:
+def build_state(root: Path, *, with_inventory=True) -> dict:
     """组装 /api/state 响应。纯计算,无 http 依赖,便于单测。
 
     每个台账项目:
       - skills:该项目所有已应用 profile 的 enable 并集(应用意图视图)
       - health:真实 symlink 的 broken/foreign(scan_links)
-      - drift :意图 vs 现实的 missing/extra(scan_drift,逐 profile 累加)
+      - drift :意图 vs 现实的 missing/extra(按 Agent 合并期望入口)
       - has_problem:broken>0 或 missing>0(与 CLI status 同义)
     """
     state = load_state(root)
@@ -65,24 +65,22 @@ def build_state(root: Path) -> dict:
         profile_names = list(entry.get("profiles", []))
 
         # 1) 健康:扫真实 symlink(只需扫一次,与 profile 无关)
-        issues = scan_links(root, project)
-        broken = sum(1 for i in issues if i.level == "broken")
-        foreign = sum(1 for i in issues if i.level == "foreign")
-
-        # 2) 漂移 + skill 并集:逐 profile 处理
-        enabled_keys: list[str] = []
-        total_missing = total_extra = 0
-        for pname in profile_names:
-            try:
-                prof = load_profile(root, pname)
-            except SystemExit:
-                continue  # profile 已被删,台账滞后,跳过
-            for key in prof.enable:
-                if key not in enabled_keys:
-                    enabled_keys.append(key)
-            missing, extra = scan_drift(root, prof, project)
-            total_missing += len(missing)
-            total_extra += len(extra)
+        try:
+            issues = scan_links(root, project)
+            broken = sum(1 for i in issues if i.level == "broken")
+            foreign = sum(1 for i in issues if i.level == "foreign")
+        except OSError:
+            if with_inventory:
+                raise
+            # The workbench reports inaccessible roots separately in catalog.coverage.
+            broken = foreign = None
+        try:
+            total_missing, total_extra, enabled_keys = project_summary(root, project, profile_names)
+        except OSError:
+            if with_inventory:
+                raise
+            total_missing = total_extra = None
+            enabled_keys = []
 
         # 3) 把 enable 的 key 展开成 registry 条目(应用意图视图)
         skills = []
@@ -108,7 +106,7 @@ def build_state(root: Path) -> dict:
                 "skills": skills,
                 "health": {"broken": broken, "foreign": foreign},
                 "drift": {"missing": total_missing, "extra": total_extra},
-                "has_problem": broken > 0 or total_missing > 0,
+                "has_problem": broken is None or total_missing is None or broken > 0 or total_missing > 0,
             }
         )
 
@@ -117,6 +115,7 @@ def build_state(root: Path) -> dict:
         {
             "name": p.name,
             "enable_count": len(p.enable),
+            "skills": p.enable,
             "adapters": p.adapters,
             "description": p.description or "",
         }
@@ -128,7 +127,7 @@ def build_state(root: Path) -> dict:
         "generated_at": now_stamp(),
         "projects": projects,
         "profiles": profiles,
-        "inventory": build_inventory(root),
+        "inventory": build_inventory(root) if with_inventory else None,
     }
 
 
@@ -319,11 +318,24 @@ def serve(
     host: str = "127.0.0.1",
     port: int = 4173,
     open_browser: bool = True,
+    *,
+    project: Path | None = None,
+    practice: bool = False,
 ) -> None:
     """启动本地工作台。默认仅监听 127.0.0.1(本机),Ctrl-C 优雅退出。"""
-    handler = make_handler(root)
-    httpd = ThreadingHTTPServer((host, port), handler)
-    url = f"http://{host}:{port}"
+    from .studio import handler
+
+    if host not in ("127.0.0.1","localhost"):
+        raise ValueError("请使用本机地址。")
+    if not 0 <= port <= 65535:
+        raise SystemExit("端口应在 0 到 65535 之间，可使用 --port 0 自动选择空闲端口。")
+    try:
+        httpd = ThreadingHTTPServer((host, port), handler(root, project, practice))
+    except OSError as exc:
+        raise SystemExit(
+            f"无法监听本机端口 {port}。若端口被占用，请在原命令后加 --port 0 重试。"
+        ) from exc
+    url = f"http://{host}:{httpd.server_port}"
     print(f"skillhub 工作台已启动: {url}")
     print(f"  hub 根目录: {root}")
     print("  按 Ctrl-C 退出")

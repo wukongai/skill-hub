@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skill Hub · 资产盘点</title>
-<link rel="stylesheet" href="/inspect.css"><script defer src="/inspect.js"></script>
+<link rel="stylesheet" href="/inspect.css"><script defer src="/report.js"></script><script defer src="/inspect.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
 <div class="logo"><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#12594b"/><path d="m7 13 11-6 11 6-11 6Z" fill="#c6f698"/><path d="m7 18 11 6 11-6M7 23l11 6 11-6" fill="none" stroke="#fff" stroke-width="2"/></svg>Skill Hub</div>
-<span class="crumb">资产盘点</span><span id="mode">只读工作台</span>
+<span class="crumb">资产盘点</span><span id="mode">只检查，不安装</span>
 <button id="history">历史报告</button></div></header>
 <main class="wrap">
 <div class="hero" id="welcome">
 <div><div class="eyebrow">SKILL INVENTORY &nbsp; / &nbsp; 01</div>
-<h1>看清你的 Skill 分布</h1><p>从安装入口追溯来源，找出重复、失效与分配偏差。</p>
+<h1>检查 Skill 安装</h1><p>检查原文件、软链接和安装冲突，按需导出报告。这里不会安装或撤销 Skill。</p>
 <button class="light" id="start">选择范围并检测　→</button><button class="outline" id="demo">查看演示</button></div>
 <svg class="art" viewBox="0 0 360 230" aria-hidden="true">
 <defs><pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#a3cfbd" opacity=".4"/></pattern><g id="plate"><path d="M65 110 180 48 295 110 180 172Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></g></defs>
@@ -26,7 +26,7 @@
 </div>
 <section id="intro"><h2>一次检测，三种视角</h2><div class="steps">
 <article><b>01</b><h3>独立资产</h3><p>多个入口指向同一目录时，只计为一项资产。</p></article>
-<article><b>02</b><h3>安装关系</h3><p>区分全局与项目入口，核对每个 Agent 的分配记录。</p></article>
+<article><b>02</b><h3>安装关系</h3><p>核对全局安装、项目安装和各 Agent 的路径。</p></article>
 <article><b>03</b><h3>异常与证据</h3><p>查看冲突和断链，保存快照或导出脱敏报告。</p></article>
 </div><p class="muted">检测只读取本机文件和配置，不执行 Skill。演示使用固定样例。</p></section>
 <div id="notice" role="status"></div>

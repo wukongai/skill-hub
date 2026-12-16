@@ -82,14 +82,14 @@ def _plugins(home, cancelled, failures):
                         )
 
 
-def _observations(root, failures):
+def read_observations(root, failures):
     """Optional host receipts are specific to one agent, path and resolved source."""
     path = root / ".skillhub/observations.json"
     evidence = {}
-    if not path.exists():
-        return evidence
     now = datetime.now(timezone.utc)
     try:
+        if not path.exists():
+            return evidence
         rows = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(rows, list):
             raise ValueError
@@ -110,7 +110,7 @@ def _observations(root, failures):
                         time=start.isoformat(),
                     ),
                 )
-    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError):
         failures.append("宿主观察记录格式不完整或不可读，未采用")
         return {}
     return {key: value[1] for key, value in evidence.items()}
@@ -143,6 +143,7 @@ def inspect_skills(
     scopes=None,
     adapters=None,
     plugins=False,
+    workbench=False,
     cancelled: Callable[[], bool] = lambda: False,
 ):
     home = (home or Path.home()).resolve()
@@ -221,7 +222,7 @@ def inspect_skills(
     except (SystemExit, OSError, ValueError, AttributeError):
         projects = {}
         failures.append("台账不可读，无法核对分配意图")
-    receipts = _observations(root, failures)
+    receipts = read_observations(root, failures)
     names = defaultdict(set)
     for scope in scopes:
         base = Path(opts["roots"][scope])
@@ -246,17 +247,22 @@ def inspect_skills(
                 profiles[pname] = profile
             except (SystemExit, OSError, ValueError, TypeError, AttributeError):
                 failures.append(f"{pname} · 分配清单不可读")
-        for agent in adapters:
+        requested=[(name,None) for name in adapters]
+        if workbench and scope=="project":
+            from .agents import scan_dirs
+            requested=[(name,Path(rel)) for name,rel in scan_dirs(root,scope,False)
+               if name in adapters or (base/rel).exists()]
+        for agent, directory in requested:
             checkpoint()
             row = dict(scope=scope, agent=agent, path=str(base), error="", count=None)
             r["ranges"].append(row)
             try:
-                rel = load_adapter(root, agent).entrypoint
+                rel = directory or load_adapter(root, agent).entrypoint
                 if rel.is_absolute() or ".." in rel.parts or not rel.parts:
                     raise ValueError
                 folder = base / rel
                 row["path"] = str(folder)
-                if not folder.resolve().is_relative_to(base):
+                if not folder.resolve().is_relative_to(base) or (workbench and folder.resolve()!=folder):
                     raise ValueError
                 items = sorted(folder.iterdir())
             except (

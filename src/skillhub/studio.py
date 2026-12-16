@@ -754,6 +754,11 @@ def manage(root, route, data, practice, *, startup_project=None):
             for a in plan.actions
             if a.action == "create"
         ]
+        # Match exactly what this platform creates, including the junction marker.
+        # Never infer a trusted link type from the mutable change record.
+        if os.name == "nt":
+            for created in expected:
+                created["link_type"] = "junction"
         if (
             plan.project != record.project
             or plan.plan_hash != record.plan_hash

@@ -203,6 +203,12 @@ def install(api, source, project=None):
         "single-apply", plan_id=plan["id"], confirmed=True, confirm_global=not project
     )["record"]
     assert record["status"] == "verified"
+    # Re-verification checks the saved plan, including the platform-specific link kind.
+    assert api("verify", record_id=record["id"])["verification"]["undo_available"]
+    assert all(
+        item.get("link_type", "symlink") == ("junction" if WINDOWS else "symlink")
+        for item in record["created"]
+    )
     assert all(p.resolve(strict=True) == source and p != source for p in paths)
     repeat = api("single-plan", **params)["plan"]
     assert all(a["action"] == "keep" for a in repeat["actions"])
@@ -216,6 +222,9 @@ def undo(api, entry):
     assert api("verify", record_id=rid)["verification"]["undo_available"]
     api("undo", record_id=rid, confirm_global=whole)
     assert not any(os.path.lexists(p) for p in paths)
+    print(
+        "Reopen, verify and undo OK", len(paths), "junctions" if WINDOWS else "symlinks"
+    )
 
 
 def row(api, source):

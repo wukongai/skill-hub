@@ -111,6 +111,29 @@ jobs:
             public struct Rect {public int x,y,w,h;}
           }
           '@
+          # Also capture a native file manager listing when Explorer is not running.
+          $manager = Join-Path $env:ProgramFiles '7-Zip\7zFM.exe'
+          if (Test-Path -LiteralPath $manager) {
+            $view = Start-Process -FilePath $manager -ArgumentList ('"' + $env:KIT_DIR + '"') -PassThru
+            try {
+              Start-Sleep -Seconds 3
+              $view.Refresh()
+              $handle = $view.MainWindowHandle
+              if ($handle -ne 0) {
+                $rect = New-Object FolderPane+Rect
+                if ([FolderPane]::GetClientRect($handle,[ref]$rect) -and $rect.w -gt 400) {
+                  $bmp = [Drawing.Bitmap]::new($rect.w,$rect.h)
+                  $g = [Drawing.Graphics]::FromImage($bmp)
+                  $dc = $g.GetHdc()
+                  $ok = [FolderPane]::PrintWindow($handle,$dc,3)
+                  $g.ReleaseHdc($dc)
+                  if ($ok) { $bmp.Save((Join-Path $pwd 'windows-files.png'),[Drawing.Imaging.ImageFormat]::Png) }
+                  $g.Dispose()
+                  $bmp.Dispose()
+                }
+              }
+            } finally { $view.CloseMainWindow() | Out-Null }
+          }
           $shell = New-Object -ComObject Shell.Application
           $shell.Open($env:KIT_DIR)
           for ($i=0; $i -lt 12; $i++) {

@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -16,12 +17,23 @@ def observe(key, **values):
         (Path(target) / (key + ".json")).write_text(json.dumps(values))
 
 
+def isolate_home(home, monkeypatch):
+    # Resolve Playwright's bundled browser cache before redirecting the test HOME.
+    if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ:
+        if sys.platform == "darwin":
+            cache = Path.home() / "Library/Caches"
+        else:
+            cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+        monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(cache / "ms-playwright"))
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("SKILLHUB_HOME", raising=False)
+
+
 @pytest.fixture
 def lab(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.delenv("SKILLHUB_HOME", raising=False)
+    isolate_home(home, monkeypatch)
     root = home / ".skillhub"
     project = home / "示例 project"
     project.mkdir()
@@ -832,10 +844,11 @@ def test_study_default_is_source_and_shortcuts_have_their_own_tabs():
 const assert = require("node:assert/strict");
 const noop = () => {}, show = noop, node = noop, box = noop, btn = noop;
 const content = {append:noop}, dialogLife = {}, installManager = noop, openSourceAction = noop;
+const state={practice:false};
 let actual;
 function mountStudy(item, options) { actual = options; }
 for (const [options, expected] of [
-  [{}, "folder"], [{downloaded:true}, "folder"], [{version:true}, "versions"], [{audit:true}, "guide"]
+  [{}, "folder"], [{downloaded:true}, "folder"], [{version:true}, "versions"], [{audit:true}, "guide"], [{tab:"notes"},"notes"], [{tab:"activity"},"activity"]
 ]) {
   studySkill({id:"one", name:"test"}, null, options);
   assert.equal(actual.initial, expected);

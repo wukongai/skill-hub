@@ -13,9 +13,12 @@ function mountStudy(item, { initial, folder, open, signal, audit }) {
     ["guide", "Skill 详解", guide],
     ["versions", "版本记录", versions],
   ];
+  if (!state.practice) {
+    panels.push(["notes","我的笔记",personalPanel(item)],["activity","使用统计",activityPanel(item)]);
+  }
   for (const [key, label, , icon] of panels) {
     const tab = btn(label, () => switchTo(key), "mini", icon);
-    tab.disabled = key !== "versions" && !item.available;
+    tab.disabled = ["folder","guide"].includes(key) && !item.available;
     tabs.append(tab);
   }
   const path = node(
@@ -28,9 +31,7 @@ function mountStudy(item, { initial, folder, open, signal, audit }) {
     "skillStudy",
     box("studyTop", tabs, path, open.open),
     open.result,
-    files,
-    guide,
-    versions,
+    ...panels.map(entry => entry[2]),
   );
   content.append(frame);
   let treeTask, lessonTask;

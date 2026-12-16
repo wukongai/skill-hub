@@ -1,14 +1,14 @@
-# 第 12 关 · 我的 Skill 装在哪里
+# 第 12 关 · 上手 Skill Hub
 
 [返回首页](../README.md) · [只读课堂](classroom.md) · [命令行与配置](local.md)
 
-适用版本为 **1.0.0rc42**。在一台电脑上运行一次 Skill Hub，即可按来源管理多个 Agent 和多个项目。管理单个 Skill 无需创建套装或编写 YAML。
+适用版本为 **1.0.0rc43**。在一台电脑上运行一次 Skill Hub，即可按来源管理多个 Agent 和多个项目。管理单个 Skill 无需创建套装或编写 YAML。
 
 ## 下载与第一次启动
 
-**[下载 Skill Hub 完整安装包 · Mac 和 Linux](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc42/Skill-Hub-1.0.0rc42.zip)**　[版本说明和校验文件](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0rc42)　[Windows 离线体验](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc42/skill-hub-classroom.html)
+**[下载 Skill Hub 完整安装包 · Mac 和 Linux](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc43/Skill-Hub-1.0.0rc43.zip)**　[版本说明和校验文件](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0rc43)　[Windows 离线体验](https://github.com/wukongai/skill-hub/releases/download/v1.0.0rc43/skill-hub-classroom.html)
 
-1. 下载 **Skill-Hub-1.0.0rc42.zip**，完整解压到一个准备长期保留的目录。GitHub 的 Source code 只含源码。无需 Git、账号、MCP 或手写 YAML。
+1. 下载 **Skill-Hub-1.0.0rc43.zip**，完整解压到一个准备长期保留的目录。GitHub 的 Source code 只含源码。无需 Git、账号、MCP 或手写 YAML。
 2. Mac 双击 **打开我的技能库.command**。Linux 在解压目录运行 `bash 打开我的技能库.command`，用 Bash 执行同一份启动脚本。首次保持联网。缺少 uv 时，阅读来源提示，按回车同意或输入 n 取消。脚本会校验所需工具，按需下载 Python，准备个人专用环境。无需管理员权限。
 3. 浏览器打开后看右上角的 **本机管理**。在概览找 Skill，或选择添加本地 Skill。课上练阅读可选择 `source/examples/meeting-notes`。只添加不会安装。想试装和撤销，单独打开 **打开练习.command**，确认右上角为 **独立练习**。
 4. 使用时保持终端窗口开启。按 Ctrl+C 停止，以后双击原来的文件即可。初次准备完成后，阅读、管理、练习可以离线使用。在线查找与下载仍需联网。完整本机体检需另接入 Skill Engineering。
@@ -19,7 +19,7 @@
 
 | 看到的情况 | 处理方法 |
 |---|---|
-| 只有代码，找不到启动文件 | 回到[指定版本发布页](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0rc42)。展开 Assets，选择 Skill-Hub-1.0.0rc42.zip 并完整解压。请保留同目录下的 wheel |
+| 只有代码，找不到启动文件 | 回到[指定版本发布页](https://github.com/wukongai/skill-hub/releases/tag/v1.0.0rc43)。展开 Assets，选择 Skill-Hub-1.0.0rc43.zip 并完整解压。请保留同目录下的 wheel |
 | Mac 提示无法验证开发者 | 启动脚本未经 Apple 签名公证。先核对官方来源、SHA256SUMS 和脚本，来源不明请停止。可在允许的系统环境使用下方命令行安装流程。不要关闭系统安全功能 |
 | 下载超时或校验失败 | 检查 PyPI 与 Python 运行时下载网络。校验失败时停止，换用官方安装包。Linux 需有 Bash、curl、unzip、sha256sum 或 shasum。已有可用 uv 时会复用 |
 | 只打开终端，没有网页 | 等待出现本机网址，复制终端显示的 http://127.0.0.1 地址到浏览器。端口按次自动选择 |
@@ -56,17 +56,30 @@
 
 ## 单个 Skill 的操作
 
-在“我的技能”选中一行。个人工作台提供三个按钮。
+在“我的技能”选中一行。在「本机管理」模式下，已安装和已下载未安装列表都可以针对这一份 Skill 操作。
 
 | 按钮 | 用途 |
 |---|---|
 | [查看与学习](#查看与解读-skill) | 浏览源文件夹、阅读详解、查看和记录版本。 |
+| [使用统计](#使用统计与个人笔记) | 查看这一份 Skill 近 7 天和近 30 天的使用次数、天数、最近时间和 Agent 明细。 |
+| [我的笔记](#使用统计与个人笔记) | 添加标签，保存评分、感受、备注和下次可以复用的提示词。 |
 | 安装管理 | 打开当前 Skill 的操作选单。点关闭、按 Esc 或点弹层外即可退出。打开选单不会安装或清理。 |
 | [健康体检](#用-skill-engineering-体检) | 使用本机 Skill Engineering 或准备交给 Agent 的体检请求。独立练习不提供本机体检。 |
 
 **已安装**时，可在“安装管理”中点“查看路径”“安装到其他位置”或“加入套装”。如果当前项目与 Agent 确有重叠，还会出现[检查安装重叠](#安装重叠与清理建议)。点技能名也能直达路径。在路径窗口里不会重复列“查看路径”。
 
 **已下载未安装**时，选“安装到 Agent 目录”或“加入套装”。安装需要选择全局或具体项目以及 Agent，核对软链接路径后确认。加入套装只更新清单。插件管理的文件仍受原有权限限制。
+
+## 使用统计与个人笔记
+
+打开「本机管理 → 我的技能」。没有使用记录也能先做笔记。独立练习和 Windows 离线演示不读取个人记录。
+
+1. **找常用的 Skill**　点「全库使用统计」，勾选愿意读取的来源，再点「读取所选记录」。可选 Codex、Claude Code、WorkBuddy 和 Antigravity（反重力）。回到列表，名称下会显示近 30 天的使用次数和最近使用时间。点排序，选择「近 30 天使用次数从多到少」或「近 30 天使用次数从少到多」。排序针对筛选后的全部结果，切换「默认顺序」即可恢复。
+2. **看单项**　点次数或该行的「使用统计」。Agent 启动技能或读取它的 SKILL.md 都计为使用。能匹配到同一次操作的记录只计一次。比如同一回合调用并阅读一次算使用 1 次，任务是否完成需另外确认。只有日期的记录显示天数和日期。缺少日志、未选择该来源或同名原件无法区分，都可能显示「暂无记录」。
+3. **留笔记**　点星标收藏，点「我的笔记」，填写标签、星级、使用感受、学习状态、备注或调用示例，点「保存笔记」。试着为会议纪要样例写下“整理周会，负责人缺失时保留待确认”。关闭后重开核对，或按标签找回。指向同一原件的多条软链接共用笔记，同名的不同原件分别记录。
+4. **更新或停用**　回到「全库使用统计」点「刷新统计」。若希望停止统计，在「选择记录来源」取消相应勾选后刷新，会清除对应的统计缓存，保留原始记录与笔记。
+
+首次读取由你确认。工作台在本机分析所选来源的近 30 天记录，保留统计所需的标识、类型和时间等信息，不保存聊天正文或工具参数。学员包不会替你修改 Agent 设置或安装后台采集服务。历史记录的可用程度随设备而异。个人数据保存在用户目录下的 `~/.local/share/skill-hub/personal/`，按工作区和原件区分。请勿在笔记里存密钥。课程截图请遮住私人目录和记录。
 
 ## 查看与解读 Skill
 
@@ -280,7 +293,7 @@
 完整解压学员包，使用启动文件可自动准备运行环境。以下手动命令行步骤需要 Python 3.10+ 和 uv。Mac 双击“打开我的技能库.command”，看到右上角“本机管理”后打开“我的技能”。Linux 或 Mac 也可在 wheel 所在目录运行以下命令。`--from` 让 uv 使用包里的版本，`serve` 启动本机管理，`--port 0` 自动找可用端口。首次使用可能需要联网安装依赖。按 Ctrl+C 停止服务。
 
 ```sh
-uv tool run --from ./agent_skill_hub-1.0.0rc42-py3-none-any.whl skillhub serve --port 0
+uv tool run --from ./agent_skill_hub-1.0.0rc43-py3-none-any.whl skillhub serve --port 0
 ```
 
 1. **先定范围。** 每行代表一份原文件。“全局安装”指当前用户的 Agent 可跨项目使用。“项目安装”指安装位置在指定项目中。两栏都列出 Agent 时，这份 Skill 在两个范围都有安装。默认检查全局目录、启动目录、已添加项目及常用目录中发现的项目。要加入常用项目，在“我的技能 → 已安装 → 项目安装”点“添加项目目录”，输入要核对的项目根目录，点“保存项目目录”。点“安装检查”查看哪些目录不可读、哪些软链接失效。超出扫描范围的项目需要单独添加。
@@ -315,13 +328,13 @@ Mac 可双击“打开练习.command”。在“我的技能”点“加入技�
 **先试用**　下面一条命令用 `--from` 指定随包的工具，用 `--practice` 隔离项目，用 `--port 0` 自动选择可用端口。它不会替换已经安装的旧版。浏览器打开后请保持终端运行，重开练习时运行同一条命令即可。
 
 ```sh
-uv tool run --from ./agent_skill_hub-1.0.0rc42-py3-none-any.whl skillhub serve --practice --port 0
+uv tool run --from ./agent_skill_hub-1.0.0rc43-py3-none-any.whl skillhub serve --practice --port 0
 ```
 
 **日常安装**　若准备长期使用且没有旧版，先按 Ctrl+C 退出上面的临时服务。下面第一行通过 uv 在独立环境安装指定版本，第二行打开浏览器。保持终端运行。
 
 ```sh
-uv tool install ./agent_skill_hub-1.0.0rc42-py3-none-any.whl
+uv tool install ./agent_skill_hub-1.0.0rc43-py3-none-any.whl
 skillhub serve --practice
 ```
 

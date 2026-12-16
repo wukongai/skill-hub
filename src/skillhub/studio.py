@@ -10,7 +10,7 @@ import zipfile
 from dataclasses import asdict
 from pathlib import Path
 
-from . import __version__, github, library, serve, agents as hosts
+from . import __version__, github, library, serve, personal, agents as hosts
 from .config import load_registry, load_state
 from .inspector import inspect_skills
 from .inspector_http import handler_for
@@ -106,6 +106,8 @@ def snapshot(root, project, practice):
         except (OSError, ValueError, RuntimeError):
             pass
     result["alert_folders"] = alert_folders(result)
+    if not practice:
+        personal.attach(root, result)
     return result
 
 
@@ -545,6 +547,19 @@ def manage(root, route, data, practice, *, startup_project=None):
         from .discovery import handle
 
         return handle(root, route[7:], data)
+    if route == "usage-refresh":
+        from .usage import configure
+
+        if practice:
+            raise ValueError("独立练习不接入个人统计。")
+        return configure(
+            root, snapshot(root, startup_project, False)["catalog"]["items"], data
+        )
+    if route == "personal-save":
+        if practice:
+            raise ValueError("练习区不写入个人数据。")
+        items = snapshot(root, startup_project, False)["catalog"]["items"]
+        return personal.save(root, items, data)
     if route == "target-status":
         return target_status(root, data, practice)
     if route == "open-alert-folder":
@@ -763,6 +778,7 @@ def manage(root, route, data, practice, *, startup_project=None):
 def handler(root, project=None, practice=False):
     lock = threading.Lock()
     screening = threading.Lock()
+    updating_usage = threading.Lock()
     recent = {}
     base = handler_for(root, project, home=root.parent if practice else None)
 
@@ -796,9 +812,11 @@ def handler(root, project=None, practice=False):
                     return self.reply(
                         {"error": "配置无法读取，请核对注册表、套装与项目台账。"}, 400
                     )
-            if self.path in ("/inspect", "/inspect/"):
+            if self.path in ("/inspect", "/inspect/", "/usage"):
                 self.send_response(302)
-                self.send_header("Location", "/#library")
+                self.send_header(
+                    "Location", "/#usage" if self.path == "/usage" else "/#library"
+                )
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -811,6 +829,7 @@ def handler(root, project=None, practice=False):
                 "/handoff.js",
                 "/study.js",
                 "/alerts.js",
+                "/personal.js",
             ):
                 name, mime = {
                     "/": ("studio.html", "text/html"),
@@ -820,6 +839,7 @@ def handler(root, project=None, practice=False):
                     "/handoff.js": ("handoff.js", "text/javascript"),
                     "/study.js": ("study.js", "text/javascript"),
                     "/alerts.js": ("alerts.js", "text/javascript"),
+                    "/personal.js": ("personal.js", "text/javascript"),
                 }[self.path]
                 return self.reply((WEB / name).read_bytes(), mime=mime)
             super().do_GET()
@@ -841,6 +861,16 @@ def handler(root, project=None, practice=False):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("参数无效。")
+                if self.path == "/api/usage-refresh":
+                    with updating_usage:
+                        response = manage(
+                            root,
+                            "usage-refresh",
+                            data,
+                            practice,
+                            startup_project=project,
+                        )
+                    return self.reply({"ok": True, **response})
                 if self.path == "/api/security-check":
                     # Check a small group outside the installation lock. Never accept paths.
                     if practice:

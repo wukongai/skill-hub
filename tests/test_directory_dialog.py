@@ -75,7 +75,7 @@ def test_installation_groups_by_full_project_path():
     assert "查看项目安装" in js and "仅查看" in js
     if not shutil.which("node"):
         pytest.skip("Node.js is needed to run the browser grouping functions")
-    functions = js[js.index("const where =") : js.index("function copyPath(")]
+    functions = (studio.WEB / "personal.js").read_text() + "\n" + js[js.index("const where =") : js.index("function copyPath(")]
     checks = """
 const assert = require("node:assert/strict");
 const one = "/work/a/demo", two = "/work/b/demo";
@@ -112,7 +112,7 @@ def test_project_page_uses_same_scopes_as_library():
     assert "function projectFolders(" in js and "function matchesScope(" in js
     if not shutil.which("node"):
         pytest.skip("Browser checks require Node.js")
-    functions = js[js.index("const where =") : js.index("function copyPath(")]
+    functions = (studio.WEB / "personal.js").read_text() + "\n" + js[js.index("const where =") : js.index("function copyPath(")]
     checks = """
 const assert = require("node:assert/strict");
 const one = "/work/one/demo", two = "/work/two/demo", old = "/work/missing";
@@ -154,7 +154,7 @@ def test_installation_summary_keeps_downloads_and_empty_folders_out():
     assert "function installationSummary(" in js
     if not shutil.which("node"):
         pytest.skip("Browser checks require Node.js")
-    functions = js[js.index("const where =") : js.index("function copyPath(")]
+    functions = (studio.WEB / "personal.js").read_text() + "\n" + js[js.index("const where =") : js.index("function copyPath(")]
     checks = """
 const assert = require("node:assert/strict");
 const one = "/a/demo", two = "/b/demo", empty = "/x/test";
@@ -200,7 +200,7 @@ def test_agent_and_project_filters_use_one_physical_path():
     assert "function agentMatches(" in js
     if not shutil.which("node"):
         pytest.skip("Browser checks require Node.js")
-    functions = js[js.index("const where =") : js.index("function copyPath(")]
+    functions = (studio.WEB / "personal.js").read_text() + "\n" + js[js.index("const where =") : js.index("function copyPath(")]
     checks = """
 const assert=require("node:assert/strict");
 const x={name:"demo",entries:[
@@ -235,7 +235,7 @@ def run_library_matchers(checks):
     if not shutil.which("node"):
         pytest.skip("Browser checks require Node.js")
     js = (studio.WEB / "studio.js").read_text()
-    functions = js[js.index("const where =") : js.index("function copyPath(")]
+    functions = (studio.WEB / "personal.js").read_text() + "\n" + js[js.index("const where =") : js.index("function copyPath(")]
     fixture = """
 const assert=require("node:assert/strict");
 const agent=x=>x,methodName=e=>e.method;
@@ -643,7 +643,6 @@ assert.equal(security().value,"未体检");
 def test_close_stays_clickable_after_scrolling_alerts(lab):
     """Optional real-browser check against the same workbench as the learner."""
     from http.server import ThreadingHTTPServer
-    from pathlib import Path
     from threading import Thread
 
     browser_api = pytest.importorskip("playwright.sync_api")
@@ -652,16 +651,7 @@ def test_close_stays_clickable_after_scrolling_alerts(lab):
     for n in range(12):
         (project / ".agents/skills" / f"missing-{n}").mkdir()
     with browser_api.sync_playwright() as pw:
-        choices = [
-            pw.chromium.executable_path,
-            shutil.which("chromium"),
-            shutil.which("google-chrome"),
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        ]
-        exe = next((p for p in choices if p and Path(p).is_file()), None)
-        if not exe:
-            pytest.skip("Chromium is required for the scroll test")
-        browser = pw.chromium.launch(executable_path=exe, headless=True)
+        browser = pw.chromium.launch(headless=True)
         with ThreadingHTTPServer(
             ("127.0.0.1", 0), studio.handler(root, project)
         ) as http:
@@ -717,7 +707,6 @@ def test_overview_is_a_local_workbench(lab, monkeypatch):
     """The page must resolve an actual source before offering its actions."""
     from http.server import ThreadingHTTPServer
     from threading import Thread
-    from pathlib import Path
 
     browser_api = pytest.importorskip("playwright.sync_api")
     root, project, source = lab
@@ -727,14 +716,7 @@ def test_overview_is_a_local_workbench(lab, monkeypatch):
     other.mkdir(parents=True)
     (other / "SKILL.md").write_text("# Second note")
     with browser_api.sync_playwright() as pw:
-        exe = next((p for p in (
-            pw.chromium.executable_path, shutil.which("chromium"),
-            shutil.which("google-chrome"),
-            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        ) if p and Path(p).is_file()), None)
-        if not exe:
-            pytest.skip("Chromium is required for the navigation test")
-        browser = pw.chromium.launch(executable_path=exe, headless=True)
+        browser = pw.chromium.launch(headless=True)
         with ThreadingHTTPServer(
             ("127.0.0.1", 0), studio.handler(root, project)
         ) as server:

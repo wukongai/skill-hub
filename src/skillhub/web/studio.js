@@ -12,6 +12,7 @@ const icons = {
   box: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7 5l9 5",
   branch:
     "M5 8v8 M5 12h9a5 5 0 005-5 M5 5a2 2 0 104 0 2 2 0 10-4 0 M3 18a2 2 0 104 0 2 2 0 10-4 0 M17 5a2 2 0 104 0 2 2 0 10-4 0",
+  note: "M14 5l5 5M3 21l5-1L21 7l-5-5L4 15z M13 21h8",
   clock: "M3 12a9 9 0 109-9 9 9 0 00-8 5 M3 3v5h5 M12 7v6l4 2",
   scan: "M8 3H3v5 M16 3h5v5 M8 21H3v-5 M16 21h5v-5 M3 12h18",
   refresh:
@@ -71,6 +72,7 @@ function btn(label, fn, cls = "", ico) {
   };
   return b;
 }
+let fieldSequence = 0;
 function input(parent, label, hint = "", value = "") {
   const x = node("input");
   x.placeholder = hint;
@@ -78,8 +80,7 @@ function input(parent, label, hint = "", value = "") {
   x.autocomplete = "off";
   x.setAttribute("aria-label", label);
   const l = node("label", label);
-  l.htmlFor = x.id =
-    "field-" + document.querySelectorAll("input,select").length;
+  l.htmlFor = x.id = "field-" + ++fieldSequence;
   parent.append(l, x);
   return x;
 }
@@ -87,8 +88,7 @@ function choice(parent, label, items, value) {
   const x = node("select");
   x.setAttribute("aria-label", label);
   const l = node("label", label);
-  l.htmlFor = x.id =
-    "field-" + document.querySelectorAll("input,select").length;
+  l.htmlFor = x.id = "field-" + ++fieldSequence;
   for (const [v, t] of items) x.add(new Option(t, v));
   if (value) x.value = value;
   parent.append(l, x);
@@ -1129,20 +1129,33 @@ function homeWorkspace(items) {
       node("h2", item.name),
       badge(item.entries.length ? "已安装" : "已下载未安装"),
     );
-    selected.replaceChildren(title, path);
+    selected.dataset.item = item.id;
+    title.prepend(quickStar(item));
+    selected.replaceChildren(title, path, personalFacts(item, true));
     if (!item.available)
-      selected.append(tip("原件不可读。请核对目录后刷新，暂时无法学习或体检。", true));
+      selected.append(
+        tip("原件不可读。请核对目录后刷新，暂时无法学习或体检。", true),
+      );
     const tools = skillActions(item);
     const menu = box("homeActions");
+    const actionDetails = [
+      ["primary", "book", "读源文件、拆解流程、查看版本记录"],
+      ["manageButton", "install", item.entries.length
+        ? "查看真源、软链接与安装位置"
+        : "选择 Agent 和安装位置，预览后确认"],
+      ["usageAction", "clock", "按 Agent 查看这份 Skill 的调用和读取次数"],
+      ["notesAction", "note", "写使用备注、选标签、收藏和评分"],
+      ["healthAction", "pulse", !item.available
+        ? "请先检查原件"
+        : state.local_audit
+          ? "用 Skill Engineering 检查质量与风险"
+          : "生成请求，交给 Agent 做体检"],
+    ];
     for (const action of [...tools.children]) {
       const label = action.textContent;
-      const [symbol, hint] = action.classList.contains("manageButton")
-        ? ["install", item.entries.length ? "查看真源、软链接与安装位置" : "选择 Agent 和安装位置，预览后确认"]
-        : action.classList.contains("primary")
-          ? ["book", "读源文件、拆解流程、查看版本记录"]
-          : ["pulse", !item.available ? "请先检查原件" : state.local_audit
-              ? "用 Skill Engineering 检查质量与风险"
-              : "生成请求，交给 Agent 做体检"];
+      const [, symbol, hint] = actionDetails.find(([cls]) =>
+        action.classList.contains(cls),
+      );
       action.setAttribute("aria-label", label);
       action.setAttribute("aria-description", hint);
       action.className = "homeAction " + (symbol === "pulse" ? "pulseAction" : symbol);
@@ -1160,7 +1173,7 @@ function homeWorkspace(items) {
     const query = search.value.trim().toLowerCase();
     const matches = query
       ? items.filter((s) =>
-          [s.name, s.source, localPath(s.source)].some((text) =>
+          [s.name, s.source, localPath(s.source), ...noteTerms(s)].some((text) =>
             text.toLowerCase().includes(query),
           ),
         )
@@ -1477,6 +1490,13 @@ function libraryDefaults() {
     downloaded: false,
     changed: false,
     registry: "",
+    favorite: false,
+    tag: "",
+    stars: "",
+    stage: "",
+    feeling: "",
+    frequency: "",
+    order: "",
     method: "",
     page: 0,
   };
@@ -1523,6 +1543,7 @@ function matchesScope(s, scope, filters = {}) {
 }
 
 function libraryMatches(s, f) {
+  if (!personalMatch(s, f)) return false;
   if (f.range && where(s) !== f.range) return false;
   if (f.origin && s.origin !== f.origin) return false;
   if (f.downloaded && !isDownload(s)) return false;
@@ -1539,6 +1560,7 @@ function libraryMatches(s, f) {
     !q ||
     matchText([
       s.name,
+      ...noteTerms(s),
       ...s.keys,
       s.source,
       s.package,
@@ -2551,6 +2573,7 @@ function studySkill(
   {
     downloaded = false,
     version = false,
+    tab = "",
     agentKey = "",
     audit = false,
     back = null,
@@ -2563,7 +2586,13 @@ function studySkill(
       node("p", "已下载到技能库，可离线阅读。未新增安装。", "downloadedNote"),
     );
   mountStudy(item, {
-    initial: version ? "versions" : audit ? "guide" : "folder",
+    initial: version
+      ? "versions"
+      : audit
+        ? "guide"
+        : !state.practice && ["notes", "activity"].includes(tab)
+          ? tab
+          : "folder",
     audit,
     folder: () => api("read-skill", { item: item.id, folder: true }),
     open: openSourceAction(item),
@@ -2677,20 +2706,21 @@ function installManager(s, filters = {}, back = null) {
 
 function skillActions(s, filters = {}, back = null) {
   const target = targetProject(filters.project);
+  const openTab = (tab) =>
+    studySkill(s, target, { tab, back, agentKey: filters.agent });
   return box(
     back ? "decisionBar pathActions" : "rowTools",
-    s.available &&
-      btn(
-        "查看与学习",
-        () => studySkill(s, target, { back, agentKey: filters.agent }),
-        "primary mini",
-      ),
+    s.available && btn("查看与学习", () => openTab("folder"), "primary mini"),
     installManager(s, filters, back),
     healthButton(
       { item: s, installProject: target, agentKey: filters.agent, back },
       "健康体检",
-      "mini",
+      "mini healthAction",
     ),
+    !state.practice &&
+      btn("使用统计", () => openTab("activity"), "mini usageAction", "clock"),
+    !state.practice &&
+      btn("我的笔记", () => openTab("notes"), "mini notesAction", "note"),
   );
 }
 
@@ -3610,6 +3640,8 @@ function libraryView() {
   const view = skillView(location.hash, groups);
   if (view === "global" || view === "project") return installsView(groups);
   const waiting = view === "none";
+  const hasUsage =
+    !state.practice && Object.keys(state.activity?.sources || {}).length > 0;
   if (browse.scope !== view) resetLibraryFilters({ scope: view });
   const items = waiting
     ? groups.waiting
@@ -3623,7 +3655,9 @@ function libraryView() {
       ? "独立练习 · 在这里阅读示例或安装到练习项目。"
       : waiting
         ? "点“查看与学习”阅读原件。需要使用时，点“安装管理 → 安装到 Agent 目录”，预览并确认后才创建软链接。"
-        : "每行对应一个原文件目录。真源和软链接按实际路径区分，调用情况请在 Agent 中核对。",
+        : hasUsage
+          ? "同一份原件在多个位置安装只显示一行。点击使用次数可查看各 Agent 的使用情况。"
+          : "每行对应一份原件。在「全库使用统计」选择记录来源后，可以查看使用次数和最近使用时间。",
     !state.practice &&
       waiting &&
       btn("找 Skill", () => openMarket(), "primary", "find"),
@@ -3659,8 +3693,8 @@ function libraryView() {
   const inputs = node("input");
   inputs.type = "search";
   inputs.placeholder = waiting
-    ? "搜索技能或原文件目录"
-    : "搜索 Skill、项目或路径";
+    ? "搜索技能、标签、备注或原文件目录"
+    : "搜索 Skill、标签、备注、项目或路径";
   inputs.setAttribute("aria-label", "搜索技能库");
   inputs.value = browse.q;
   inputs.oninput = () => {
@@ -3771,6 +3805,21 @@ function libraryView() {
     label.title = help;
     toggles.append(label);
   }
+  if (!state.practice) {
+    const mine = box("libraryFields personalFilters");
+    const opts = (arr) => arr.map((v) => [v, v]);
+    field(mine, "tag", "按标签筛选", opts(noteTags()));
+    field(mine, "feeling", "按使用感受筛选", opts(feelings));
+    field(mine, "stage", "按学习状态筛选", opts(studyStages));
+    field(mine, "stars", "我的评分", [
+      ...[5, 4, 3, 2, 1].map((v) => [String(v), v + " 星"]),
+      ["0", "未评分"],
+    ]);
+    if (hasUsage) field(mine, "frequency", "使用情况", usageOptions);
+    else browse.frequency = "";
+    advanced.append(mine);
+    toggle("favorite", "只看收藏", "我的收藏", "只看自己标星的 Skill");
+  }
   if (!state.practice)
     toggle(
       "downloaded",
@@ -3852,6 +3901,34 @@ function libraryView() {
       );
     links.append(btn("项目安装", () => go("projects"), "quiet mini", "branch"));
     summary.append(links);
+  }
+  if (!state.practice) {
+    const controls = box("personalControls");
+    const saved = btn(
+      "☆ 我的收藏",
+      () => {
+        changeLibraryFilter(browse, "favorite", !browse.favorite);
+        filter();
+      },
+      "mini favoriteFilter",
+    );
+    const order = node("label", null, "libraryOrder");
+    const choices = [["", "默认顺序"]];
+    if (hasUsage)
+      choices.push(
+        ["uses-desc", "近 30 天使用次数从多到少"],
+        ["uses-asc", "近 30 天使用次数从少到多"],
+        ["recent", "最近使用优先"],
+        ["days", "近 30 天使用天数多的优先"],
+      );
+    choices.push(["stars", "评分高的优先"]);
+    order.append(node("span", "排序"), picker("排序方式", choices, "order"));
+    controls.append(
+      saved,
+      btn("全库使用统计", usageOverview, "mini", "clock"),
+      order,
+    );
+    page.append(controls);
   }
   page.append(toolbar, advanced, chips, summary, table, count);
   function resetPage(n) {
@@ -3954,6 +4031,15 @@ function libraryView() {
     updateChips();
     reset.disabled = !browse.q && !Object.keys(filters).some((k) => browse[k]);
     const matches = items.filter((s) => libraryMatches(s, browse));
+    if (!state.practice) {
+      const saved = page.querySelector(".favoriteFilter");
+      saved.textContent =
+        (browse.favorite ? "★ " : "☆ ") +
+        "我的收藏 " +
+        items.filter((i) => i.personal?.favorite).length;
+      saved.setAttribute("aria-pressed", String(!!browse.favorite));
+      if (browse.order) sortPersonal(matches, browse.order);
+    }
     if (waiting) {
       summary.hidden = reset.disabled;
       summary.firstElementChild.textContent = matches.length + " 个匹配的技能";
@@ -3990,9 +4076,11 @@ function libraryView() {
       const peerCount = sameNameSources(s).length;
       const src = node("p", localPath(s.source), "sourcePath");
       src.title = s.source;
+      const title = btn(s.name, () => inspectPaths(s, false, filters), "skillTitle");
       const source = box(
         "skillIdentity",
-        btn(s.name, () => inspectPaths(s, false, filters), "skillTitle"),
+        state.practice ? title : box("personalTitle", quickStar(s), title),
+        hasUsage && usageShortcut(s),
         sourceIdentity(s),
         src,
         box(
@@ -4014,6 +4102,7 @@ function libraryView() {
           s.repository && node("small", s.repository),
         ),
       );
+      if (!state.practice) source.append(personalFacts(s));
       const v = s.version;
       const version = versionShortcut(s, filters.project, filters.agent);
       const meta = box(
@@ -4689,6 +4778,8 @@ function projectDetails(p) {
 }
 function render() {
   if (!state) return;
+  const openUsage = !state.practice && location.hash === "#usage";
+  if (location.hash === "#usage") history.replaceState(null, "", "#installed");
   const links = [...document.querySelectorAll("nav a")];
   const marketNav = links.find((a) => a.hash === "#discover");
   marketNav.hidden = state.practice;
@@ -4713,6 +4804,7 @@ function render() {
       break;
     case "#library":
       libraryView();
+      if (openUsage) usageOverview();
       break;
     case "#bundles":
       bundlesView();

@@ -48,6 +48,10 @@ def main():
             for required in (
                 "skillhub/defaults/registry.yaml",
                 "skillhub/defaults/adapters/codex.yaml",
+                "skillhub/web/personal.js",
+                "skillhub/personal.py",
+                "skillhub/usage.py",
+                "skillhub/usage_receiver.py",
                 "skillhub/web/studio.js",
                 "skillhub/web/studio.css",
                 "skillhub/web/studio.html",

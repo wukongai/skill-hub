@@ -1,6 +1,6 @@
 [project]
 name = "agent-skill-hub"
-version = "1.0.0rc42"
+version = "1.0.0rc43"
 description = "Local workspace for discovering, studying, reviewing and managing skills across AI agents"
 readme = "README.md"
 requires-python = ">=3.10"
